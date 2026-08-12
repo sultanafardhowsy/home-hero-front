@@ -3,31 +3,70 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
+import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
-import { Home, Menu, X, LogOut, LayoutDashboard } from "lucide-react";
+import {
+  Home,
+  Menu,
+  X,
+  LogOut,
+  LayoutDashboard,
+  User,
+  Sun,
+  Moon,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export default function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [user, setUser] = useState<{ role: string, name: string } | null>(null);
+  const [user, setUser] = useState<{ role: string; name: string } | null>(null);
+  const [mounted, setMounted] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
+  const { theme, setTheme } = useTheme();
 
+  // Avoid hydration mismatch
   useEffect(() => {
-    // Check local storage for user data
+    setMounted(true);
+  }, []);
+
+  // Sync user from localStorage
+  useEffect(() => {
     const storedUser = localStorage.getItem("user");
     if (storedUser) {
       try {
         setUser(JSON.parse(storedUser));
       } catch (e) {
-        console.error("Failed to parse user from local storage", e);
+        console.error("Failed to parse user", e);
+        setUser(null);
       }
+    } else {
+      setUser(null);
     }
-  }, [pathname]); // Re-run when route changes to catch login/logout events
+  }, [pathname]);
+
+  // Close mobile menu on route change
+  useEffect(() => {
+    setIsMenuOpen(false);
+  }, [pathname]);
+
+  // Prevent body scroll when mobile menu is open
+  useEffect(() => {
+    if (isMenuOpen) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [isMenuOpen]);
 
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     setUser(null);
+    setIsMenuOpen(false);
     router.push("/");
   };
 
@@ -37,112 +76,226 @@ export default function Navbar() {
     { name: "AI Estimator", href: "/ai-estimator" },
   ];
 
+  const isActive = (href: string) =>
+    pathname === href || pathname.startsWith(href + "/");
+
+  const toggleTheme = () => {
+    setTheme(theme === "dark" ? "light" : "dark");
+  };
+
   return (
-    <nav className="bg-white border-b sticky top-0 z-50">
+    <nav className="bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between h-16">
-          <div className="flex">
-            <Link href="/" className="flex-shrink-0 flex items-center">
-              <Home className="h-6 w-6 text-blue-600 mr-2" />
-              <span className="font-bold text-xl text-slate-900">HomeHero</span>
-            </Link>
-            <div className="hidden sm:ml-8 sm:flex sm:space-x-8">
-              {navLinks.map((link) => (
-                <Link
-                  key={link.name}
-                  href={link.href}
-                  className="inline-flex items-center px-1 pt-1 text-sm font-medium text-slate-500 hover:text-slate-900"
-                >
-                  {link.name}
-                </Link>
-              ))}
+        <div className="flex justify-between h-16 items-center">
+          {/* Logo */}
+          <Link href="/" className="flex items-center gap-2 group">
+            <div className="bg-teal-600 p-1.5 rounded-lg group-hover:bg-teal-700 transition-colors">
+              <Home className="h-5 w-5 text-white" />
             </div>
+            <span className="font-bold text-xl text-slate-900 dark:text-white tracking-tight">
+              HomeHero
+            </span>
+          </Link>
+
+          {/* Desktop Navigation */}
+          <div className="hidden md:flex items-center gap-1">
+            {navLinks.map((link) => (
+              <Link
+                key={link.name}
+                href={link.href}
+                className={cn(
+                  "px-3 py-2 rounded-md text-sm font-medium transition-colors",
+                  isActive(link.href)
+                    ? "text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/50"
+                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800"
+                )}
+              >
+                {link.name}
+              </Link>
+            ))}
           </div>
-          <div className="hidden sm:flex sm:items-center sm:space-x-4">
+
+          {/* Desktop Auth + Theme Toggle */}
+          <div className="hidden md:flex items-center gap-2">
+            {/* Theme Toggle */}
+            {mounted && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={toggleTheme}
+                className="h-9 w-9"
+                aria-label="Toggle theme"
+              >
+                {theme === "dark" ? (
+                  <Sun className="h-4 w-4 text-slate-300" />
+                ) : (
+                  <Moon className="h-4 w-4 text-slate-600" />
+                )}
+              </Button>
+            )}
+
             {user ? (
               <>
                 <Link href={`/dashboard/${user.role}`}>
-                  <Button variant="ghost" className="flex items-center gap-2">
+                  <Button variant="ghost" size="sm" className="gap-2">
                     <LayoutDashboard className="h-4 w-4" />
                     Dashboard
                   </Button>
                 </Link>
-                <Button variant="outline" onClick={handleLogout} className="flex items-center gap-2">
-                  <LogOut className="h-4 w-4" />
-                  Logout
-                </Button>
+
+                <div className="flex items-center gap-2 pl-2 border-l border-slate-200 dark:border-slate-700">
+                  <div className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+                    <div className="h-8 w-8 rounded-full bg-teal-100 dark:bg-teal-900/50 flex items-center justify-center">
+                      <User className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                    </div>
+                    <span className="font-medium max-w-[120px] truncate">
+                      {user.name}
+                    </span>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleLogout}
+                    className="gap-1.5"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    Logout
+                  </Button>
+                </div>
               </>
             ) : (
               <>
                 <Link href="/login">
-                  <Button variant="ghost">Log in</Button>
+                  <Button variant="ghost" size="sm">
+                    Log in
+                  </Button>
                 </Link>
                 <Link href="/register">
-                  <Button>Sign up</Button>
+                  <Button size="sm" className="bg-teal-600 hover:bg-teal-700 text-white">
+                    Sign up
+                  </Button>
                 </Link>
               </>
             )}
           </div>
-          <div className="-mr-2 flex items-center sm:hidden">
+
+          {/* Mobile menu button + Theme */}
+          <div className="md:hidden flex items-center gap-1">
+            {mounted && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={toggleTheme}
+                className="h-9 w-9"
+                aria-label="Toggle theme"
+              >
+                {theme === "dark" ? (
+                  <Sun className="h-5 w-5" />
+                ) : (
+                  <Moon className="h-5 w-5" />
+                )}
+              </Button>
+            )}
+
             <Button
               variant="ghost"
-              className="inline-flex items-center justify-center p-2 text-slate-400 hover:text-slate-500 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500"
+              size="icon"
               onClick={() => setIsMenuOpen(!isMenuOpen)}
+              aria-label={isMenuOpen ? "Close menu" : "Open menu"}
+              aria-expanded={isMenuOpen}
             >
-              <span className="sr-only">Open main menu</span>
               {isMenuOpen ? (
-                <X className="block h-6 w-6" aria-hidden="true" />
+                <X className="h-6 w-6" />
               ) : (
-                <Menu className="block h-6 w-6" aria-hidden="true" />
+                <Menu className="h-6 w-6" />
               )}
             </Button>
           </div>
         </div>
       </div>
 
-      {isMenuOpen && (
-        <div className="sm:hidden border-t">
-          <div className="pt-2 pb-3 space-y-1">
-            {navLinks.map((link) => (
-              <Link
-                key={link.name}
-                href={link.href}
-                className="block pl-3 pr-4 py-2 border-l-4 border-transparent text-base font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-50 hover:border-slate-300"
-                onClick={() => setIsMenuOpen(false)}
-              >
-                {link.name}
-              </Link>
-            ))}
-          </div>
-          <div className="pt-4 pb-3 border-t border-slate-200">
-            <div className="flex items-center px-4">
-              {user ? (
-                <div className="flex flex-col space-y-3 w-full">
-                  <Link href={`/dashboard/${user.role}`} onClick={() => setIsMenuOpen(false)}>
-                    <Button variant="outline" className="w-full flex justify-start items-center gap-2">
-                      <LayoutDashboard className="h-4 w-4" />
-                      Dashboard
-                    </Button>
-                  </Link>
-                  <Button variant="default" onClick={() => { handleLogout(); setIsMenuOpen(false); }} className="w-full flex justify-start items-center gap-2">
-                    <LogOut className="h-4 w-4" />
-                    Logout
-                  </Button>
-                </div>
-              ) : (
-                <div className="flex flex-col space-y-3 w-full">
-                  <Link href="/login" onClick={() => setIsMenuOpen(false)}>
-                    <Button variant="outline" className="w-full">Log in</Button>
-                  </Link>
-                  <Link href="/register" onClick={() => setIsMenuOpen(false)}>
-                    <Button className="w-full">Sign up</Button>
-                  </Link>
-                </div>
+      {/* Mobile Menu */}
+      <div
+        className={cn(
+          "md:hidden overflow-hidden transition-all duration-300 ease-in-out border-t border-slate-200 dark:border-slate-800",
+          isMenuOpen
+            ? "max-h-[500px] opacity-100"
+            : "max-h-0 opacity-0 border-t-0"
+        )}
+      >
+        <div className="px-4 pt-3 pb-4 space-y-1 bg-white dark:bg-slate-950">
+          {navLinks.map((link) => (
+            <Link
+              key={link.name}
+              href={link.href}
+              onClick={() => setIsMenuOpen(false)}
+              className={cn(
+                "block px-3 py-2.5 rounded-lg text-base font-medium transition-colors",
+                isActive(link.href)
+                  ? "bg-teal-50 dark:bg-teal-950/50 text-teal-600 dark:text-teal-400"
+                  : "text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
               )}
-            </div>
+            >
+              {link.name}
+            </Link>
+          ))}
+
+          <div className="pt-4 mt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+            {user ? (
+              <>
+                <div className="px-3 py-2 flex items-center gap-3">
+                  <div className="h-9 w-9 rounded-full bg-teal-100 dark:bg-teal-900/50 flex items-center justify-center">
+                    <User className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-slate-900 dark:text-white">
+                      {user.name}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 capitalize">
+                      {user.role}
+                    </p>
+                  </div>
+                </div>
+
+                <Link
+                  href={`/dashboard/${user.role}`}
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start gap-2"
+                  >
+                    <LayoutDashboard className="h-4 w-4" />
+                    Dashboard
+                  </Button>
+                </Link>
+
+                <Button
+                  variant="ghost"
+                  className="w-full justify-start gap-2 text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30"
+                  onClick={handleLogout}
+                >
+                  <LogOut className="h-4 w-4" />
+                  Logout
+                </Button>
+              </>
+            ) : (
+              <>
+                <Link href="/login" onClick={() => setIsMenuOpen(false)}>
+                  <Button variant="outline" className="w-full">
+                    Log in
+                  </Button>
+                </Link>
+                <Link href="/register" onClick={() => setIsMenuOpen(false)}>
+                  <Button className="w-full bg-teal-600 hover:bg-teal-700 text-white">
+                    Sign up
+                  </Button>
+                </Link>
+              </>
+            )}
           </div>
         </div>
-      )}
+      </div>
     </nav>
   );
 }

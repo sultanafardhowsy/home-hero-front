@@ -5,14 +5,21 @@ import io, { Socket } from "socket.io-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { useSearchParams } from "next/navigation";
 
 export default function ChatPage() {
   const [socket, setSocket] = useState<Socket | null>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const [inputMessage, setInputMessage] = useState("");
-  const bookingId = "dummy_booking_123"; // In a real app, this comes from URL params
+  const searchParams = useSearchParams();
+  const bookingId = searchParams.get("bookingId") || "default_room";
+  const [userId, setUserId] = useState<string>("guest");
 
   useEffect(() => {
+    const storedUser = localStorage.getItem("user");
+    if (storedUser) {
+      setUserId(JSON.parse(storedUser)._id);
+    }
     // Initialize socket connection
     const newSocket = io("http://localhost:5000"); // Adjust URL based on backend config
     setSocket(newSocket);
@@ -35,8 +42,8 @@ export default function ChatPage() {
     if (!inputMessage.trim() || !socket) return;
 
     const messageData = {
-      sender: "dummy_user_id",
-      receiver: "dummy_provider_id",
+      sender: userId,
+      receiver: "unknown", // Normally derived from booking details
       bookingId: bookingId,
       content: inputMessage,
     };
@@ -62,7 +69,7 @@ export default function ChatPage() {
             messages.map((msg, index) => (
               <div 
                 key={index} 
-                className={`p-3 rounded-lg max-w-[80%] ${msg.sender === 'dummy_user_id' ? 'bg-blue-600 text-white ml-auto' : 'bg-slate-200 text-slate-900 mr-auto'}`}
+                className={`p-3 rounded-lg max-w-[80%] ${msg.sender === userId ? 'bg-blue-600 text-white ml-auto' : 'bg-slate-200 text-slate-900 mr-auto'}`}
               >
                 {msg.content}
               </div>
