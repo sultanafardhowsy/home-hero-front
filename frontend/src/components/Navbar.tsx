@@ -16,6 +16,7 @@ import {
   Moon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/components/language-provider";
 
 export default function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -24,6 +25,7 @@ export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
   const { theme, setTheme } = useTheme();
+  const { language, setLanguage, t } = useLanguage();
 
   // Avoid hydration mismatch
   useEffect(() => {
@@ -71,9 +73,9 @@ export default function Navbar() {
   };
 
   const navLinks = [
-    { name: "Services", href: "/services" },
-    { name: "Pricing", href: "/pricing" },
-    { name: "AI Estimator", href: "/ai-estimator" },
+    { name: t.nav.services, href: "/services" },
+    { name: t.nav.pricing, href: "/pricing" },
+    { name: t.nav.aiEstimator, href: "/ai-estimator" },
   ];
 
   const isActive = (href: string) =>
@@ -82,6 +84,49 @@ export default function Navbar() {
   const toggleTheme = () => {
     setTheme(theme === "dark" ? "light" : "dark");
   };
+
+  const toggleLanguage = () => {
+    setLanguage(language === "en" ? "bn" : "en");
+  };
+
+  // Language toggle button component
+  const LangToggle = ({ className }: { className?: string }) => (
+    <button
+      onClick={toggleLanguage}
+      id="lang-toggle-btn"
+      title={language === "en" ? "Switch to Bangla" : "Switch to English"}
+      className={cn(
+        "flex items-center gap-0.5 px-1.5 py-1.5 rounded-md text-xs font-bold border transition-all duration-200",
+        "border-teal-200 dark:border-teal-800",
+        "bg-teal-50 dark:bg-teal-950/40",
+        "hover:bg-teal-100 dark:hover:bg-teal-900/60",
+        "hover:border-teal-400 dark:hover:border-teal-600",
+        className
+      )}
+    >
+      <span
+        className={cn(
+          "px-1.5 py-0.5 rounded transition-colors duration-200",
+          language === "en"
+            ? "bg-teal-600 text-white"
+            : "text-slate-400 dark:text-slate-500"
+        )}
+      >
+        ENG
+      </span>
+      <span className="text-slate-300 dark:text-slate-600 font-normal">/</span>
+      <span
+        className={cn(
+          "px-1.5 py-0.5 rounded transition-colors duration-200",
+          language === "bn"
+            ? "bg-teal-600 text-white"
+            : "text-slate-400 dark:text-slate-500"
+        )}
+      >
+        বাং
+      </span>
+    </button>
+  );
 
   return (
     <nav className="bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-50">
@@ -101,7 +146,7 @@ export default function Navbar() {
           <div className="hidden md:flex items-center gap-1">
             {navLinks.map((link) => (
               <Link
-                key={link.name}
+                key={link.href}
                 href={link.href}
                 className={cn(
                   "px-3 py-2 rounded-md text-sm font-medium transition-colors",
@@ -115,8 +160,11 @@ export default function Navbar() {
             ))}
           </div>
 
-          {/* Desktop Auth + Theme Toggle */}
+          {/* Desktop Auth + Toggles */}
           <div className="hidden md:flex items-center gap-2">
+            {/* Language Toggle */}
+            {mounted && <LangToggle />}
+
             {/* Theme Toggle */}
             {mounted && (
               <Button
@@ -139,7 +187,7 @@ export default function Navbar() {
                 <Link href={`/dashboard/${user.role}`}>
                   <Button variant="ghost" size="sm" className="gap-2">
                     <LayoutDashboard className="h-4 w-4" />
-                    Dashboard
+                    {t.nav.dashboard}
                   </Button>
                 </Link>
 
@@ -159,7 +207,7 @@ export default function Navbar() {
                     className="gap-1.5"
                   >
                     <LogOut className="h-3.5 w-3.5" />
-                    Logout
+                    {t.nav.logout}
                   </Button>
                 </div>
               </>
@@ -167,20 +215,22 @@ export default function Navbar() {
               <>
                 <Link href="/login">
                   <Button variant="ghost" size="sm">
-                    Log in
+                    {t.nav.login}
                   </Button>
                 </Link>
                 <Link href="/register">
                   <Button size="sm" className="bg-teal-600 hover:bg-teal-700 text-white">
-                    Sign up
+                    {t.nav.signup}
                   </Button>
                 </Link>
               </>
             )}
           </div>
 
-          {/* Mobile menu button + Theme */}
+          {/* Mobile menu button + Toggles */}
           <div className="md:hidden flex items-center gap-1">
+            {mounted && <LangToggle />}
+
             {mounted && (
               <Button
                 variant="ghost"
@@ -226,7 +276,7 @@ export default function Navbar() {
         <div className="px-4 pt-3 pb-4 space-y-1 bg-white dark:bg-slate-950">
           {navLinks.map((link) => (
             <Link
-              key={link.name}
+              key={link.href}
               href={link.href}
               onClick={() => setIsMenuOpen(false)}
               className={cn(
@@ -261,12 +311,9 @@ export default function Navbar() {
                   href={`/dashboard/${user.role}`}
                   onClick={() => setIsMenuOpen(false)}
                 >
-                  <Button
-                    variant="outline"
-                    className="w-full justify-start gap-2"
-                  >
+                  <Button variant="outline" className="w-full justify-start gap-2">
                     <LayoutDashboard className="h-4 w-4" />
-                    Dashboard
+                    {t.nav.dashboard}
                   </Button>
                 </Link>
 
@@ -276,19 +323,19 @@ export default function Navbar() {
                   onClick={handleLogout}
                 >
                   <LogOut className="h-4 w-4" />
-                  Logout
+                  {t.nav.logout}
                 </Button>
               </>
             ) : (
               <>
                 <Link href="/login" onClick={() => setIsMenuOpen(false)}>
                   <Button variant="outline" className="w-full">
-                    Log in
+                    {t.nav.login}
                   </Button>
                 </Link>
                 <Link href="/register" onClick={() => setIsMenuOpen(false)}>
                   <Button className="w-full bg-teal-600 hover:bg-teal-700 text-white">
-                    Sign up
+                    {t.nav.signup}
                   </Button>
                 </Link>
               </>

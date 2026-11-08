@@ -69,14 +69,16 @@ export default function Home() {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {services.map((service, idx) => (
-              <div key={idx} className="p-8 rounded-2xl border border-slate-200 shadow-sm hover:shadow-xl hover:border-teal-200 transition-all bg-white flex flex-col items-center text-center group cursor-pointer">
-                <div className="h-20 w-20 bg-teal-50 text-teal-600 rounded-2xl flex items-center justify-center mb-6 group-hover:bg-teal-600 group-hover:text-white transition-colors shadow-sm">
-                  <service.icon size={36} />
+              <Link key={idx} href="/services" className="flex flex-col">
+                <div className="p-8 h-full rounded-2xl border border-slate-200 shadow-sm hover:shadow-xl hover:border-teal-200 transition-all bg-white flex flex-col items-center text-center group cursor-pointer">
+                  <div className="h-20 w-20 bg-teal-50 text-teal-600 rounded-2xl flex items-center justify-center mb-6 group-hover:bg-teal-600 group-hover:text-white transition-colors shadow-sm">
+                    <service.icon size={36} />
+                  </div>
+                  <h3 className="text-2xl font-bold mb-3 text-slate-900">{service.name}</h3>
+                  <p className="text-slate-600 mb-6">{service.desc}</p>
+                  <Button variant="ghost" className="mt-auto text-teal-600 font-semibold group-hover:bg-teal-50">Book Now &rarr;</Button>
                 </div>
-                <h3 className="text-2xl font-bold mb-3 text-slate-900">{service.name}</h3>
-                <p className="text-slate-600 mb-6">{service.desc}</p>
-                <Button variant="ghost" className="mt-auto text-teal-600 font-semibold group-hover:bg-teal-50">Book Now &rarr;</Button>
-              </div>
+              </Link>
             ))}
           </div>
         </div>
@@ -179,20 +181,43 @@ export default function Home() {
       </section>
 
       {/* Dual CTA */}
-      <section className="flex flex-col lg:flex-row">
-        <div className="flex-1 bg-[#C4A484] text-slate-950 p-16 md:p-24 flex flex-col justify-center items-center text-center">
-          <h2 className="text-4xl font-bold mb-6">Need something fixed today?</h2>
-          <p className="text-xl opacity-90 mb-10 max-w-md">Get instant access to top-rated professionals in your neighborhood.</p>
-          <Button size="lg" className="bg-slate-950 hover:bg-slate-800 text-white px-10 py-7 text-lg font-bold rounded-full shadow-lg">
-            Book a Professional Now
-          </Button>
-        </div>
-        <div className="flex-1 bg-teal-50 text-slate-900 p-16 md:p-24 flex flex-col justify-center items-center text-center">
-          <h2 className="text-4xl font-bold mb-6">Are you a skilled tradesperson?</h2>
-          <p className="text-xl text-slate-600 mb-10 max-w-md">Join our platform to find more customers and grow your local business.</p>
-          <Button size="lg" variant="outline" className="border-2 border-teal-600 text-teal-600 hover:bg-teal-100 px-10 py-7 text-lg font-bold rounded-full bg-transparent shadow-sm">
-            Join as a Hero
-          </Button>
+      <section className="py-16 md:py-24 px-6 md:px-12 lg:px-24 bg-slate-100">
+        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8 md:gap-12">
+          {/* Teal Card 1 */}
+          <div className="bg-teal-700 text-white p-10 md:p-16 rounded-3xl shadow-xl border border-teal-600 hover:shadow-2xl transition-all flex flex-col justify-between items-center text-center relative overflow-hidden group">
+            <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full blur-2xl transform translate-x-1/3 -translate-y-1/3 pointer-events-none"></div>
+            <div className="relative z-10 space-y-6">
+              <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight">Need something fixed today?</h2>
+              <p className="text-lg md:text-xl text-teal-100 max-w-md mx-auto leading-relaxed">
+                Get instant access to top-rated verified professionals in your neighborhood.
+              </p>
+            </div>
+            <div className="relative z-10 pt-8 w-full sm:w-auto">
+              <Link href="/services">
+                <Button size="lg" className="w-full sm:w-auto bg-white text-teal-900 hover:bg-teal-50 px-10 py-7 text-lg font-bold rounded-full shadow-lg transition-transform group-hover:scale-105">
+                  Book a Professional Now
+                </Button>
+              </Link>
+            </div>
+          </div>
+
+          {/* Teal Card 2 */}
+          <div className="bg-teal-800 text-white p-10 md:p-16 rounded-3xl shadow-xl border border-teal-700 hover:shadow-2xl transition-all flex flex-col justify-between items-center text-center relative overflow-hidden group">
+            <div className="absolute bottom-0 left-0 w-64 h-64 bg-white/5 rounded-full blur-2xl transform -translate-x-1/3 translate-y-1/3 pointer-events-none"></div>
+            <div className="relative z-10 space-y-6">
+              <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight">Are you a skilled tradesperson?</h2>
+              <p className="text-lg md:text-xl text-teal-100 max-w-md mx-auto leading-relaxed">
+                Join our platform to find more local customers and grow your business today.
+              </p>
+            </div>
+            <div className="relative z-10 pt-8 w-full sm:w-auto">
+              <Link href="/register">
+                <Button size="lg" variant="outline" className="w-full sm:w-auto border-2 border-white text-white hover:bg-white/10 px-10 py-7 text-lg font-bold rounded-full bg-transparent shadow-sm transition-transform group-hover:scale-105">
+                  Join as a Hero
+                </Button>
+              </Link>
+            </div>
+          </div>
         </div>
       </section>
       

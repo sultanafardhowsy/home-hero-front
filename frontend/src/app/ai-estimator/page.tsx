@@ -6,22 +6,20 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import { DollarSign, HardHat, Wrench, Package } from "lucide-react";
+import { useLanguage } from "@/components/language-provider";
+import { API_BASE } from "@/lib/api";
 
 interface EstimateData {
   service?: string;
-  estimated_cost_range?: {
-    low_end: number;
-    high_end: number;
-    currency: string;
-  };
+  estimated_cost_range?: { low_end: number; high_end: number; currency: string };
   cost_breakdown?: Array<{ item: string; estimated_cost: string }>;
   required_materials?: string[];
   suggested_professionals?: string[];
 }
 
 export default function AIEstimatorPage() {
+  const { t } = useLanguage();
   const [description, setDescription] = useState("");
   const [estimateData, setEstimateData] = useState<EstimateData | null>(null);
   const [rawEstimate, setRawEstimate] = useState<string | null>(null);
@@ -30,41 +28,37 @@ export default function AIEstimatorPage() {
   const handleEstimate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!description) return;
-    
     setLoading(true);
     setEstimateData(null);
     setRawEstimate(null);
 
     try {
-      const response = await fetch("http://localhost:5000/api/ai/estimate", {
+      const apiBase = API_BASE;
+      const response = await fetch(`${apiBase}/api/ai/estimate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ description }),
       });
       const data = await response.json();
-      
+
+      if (!response.ok) {
+        setRawEstimate(`Error from server: ${data.error || response.statusText}`);
+        return;
+      }
+
       let estimateText = data.estimate;
-      
-      // Try to parse the JSON response from Gemini
       try {
-        // Strip markdown code blocks if Gemini returns them
-        if (estimateText.includes('```')) {
+        if (estimateText.includes("```")) {
           const jsonMatch = estimateText.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
-          if (jsonMatch) {
-            estimateText = jsonMatch[1];
-          }
+          if (jsonMatch) estimateText = jsonMatch[1];
         }
-        const parsed = JSON.parse(estimateText);
-        setEstimateData(parsed);
-      } catch (parseErr) {
-        console.error("Failed to parse AI response as JSON", parseErr);
-        // Fallback to raw text if not JSON
+        setEstimateData(JSON.parse(estimateText));
+      } catch {
         setRawEstimate(data.estimate);
       }
-      
     } catch (error) {
       console.error(error);
-      setRawEstimate("Failed to get estimate. Please try again.");
+      setRawEstimate("Failed to connect to the server. Please ensure the backend is running.");
     } finally {
       setLoading(false);
     }
@@ -76,47 +70,45 @@ export default function AIEstimatorPage() {
         <CardHeader>
           <CardTitle className="text-3xl font-bold flex items-center gap-2">
             <DollarSign className="h-8 w-8 text-blue-600" />
-            AI Repair Cost Estimator
+            {t.aiEstimator.title}
           </CardTitle>
           <CardDescription className="text-lg">
-            Describe the damage (e.g., "Water leaking from under the kitchen sink") and our AI will provide an estimated repair cost and action plan.
+            {t.aiEstimator.subtitle}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           <form onSubmit={handleEstimate} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="description" className="font-semibold text-slate-700">Describe the issue</Label>
-              <Input 
-                id="description" 
+              <Label htmlFor="description" className="font-semibold text-slate-700">
+                {t.aiEstimator.describeIssue}
+              </Label>
+              <Input
+                id="description"
                 className="h-12 text-lg"
-                placeholder="E.g., The living room AC is making a loud buzzing noise..." 
+                placeholder={t.aiEstimator.placeholder}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />
             </div>
             <Button type="submit" disabled={loading} size="lg" className="w-full text-lg h-12">
-              {loading ? "Analyzing and Estimating..." : "Get Estimate"}
+              {loading ? t.aiEstimator.estimating : t.aiEstimator.getEstimate}
             </Button>
           </form>
 
-          {/* Fallback rendering for raw text errors */}
           {rawEstimate && !estimateData && (
             <div className="mt-8 p-6 bg-red-50 rounded-lg border border-red-100">
               <h3 className="font-semibold text-red-900 mb-2">Notice:</h3>
-              <div className="text-slate-700 whitespace-pre-wrap font-mono text-sm">
-                {rawEstimate}
-              </div>
+              <div className="text-slate-700 whitespace-pre-wrap font-mono text-sm">{rawEstimate}</div>
             </div>
           )}
 
-          {/* Structured JSON Rendering */}
           {estimateData && (
             <div className="mt-8 space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
               <div className="p-6 bg-blue-50/50 rounded-xl border border-blue-100 shadow-sm">
                 <div className="flex justify-between items-start mb-4">
                   <div>
                     <h3 className="text-xl font-bold text-slate-900">{estimateData.service || "Repair Service"}</h3>
-                    <p className="text-sm text-slate-500">Based on your description</p>
+                    <p className="text-sm text-slate-500">{t.aiEstimator.basedOn}</p>
                   </div>
                   {estimateData.estimated_cost_range && (
                     <div className="text-right">
@@ -133,7 +125,7 @@ export default function AIEstimatorPage() {
                 {estimateData.suggested_professionals && estimateData.suggested_professionals.length > 0 && (
                   <div className="mb-4 flex items-center flex-wrap gap-2">
                     <span className="text-sm font-medium text-slate-700 flex items-center mr-2">
-                      <HardHat className="h-4 w-4 mr-1 text-slate-400" /> Who to hire:
+                      <HardHat className="h-4 w-4 mr-1 text-slate-400" /> {t.aiEstimator.whoToHire}
                     </span>
                     {estimateData.suggested_professionals.map((prof, idx) => (
                       <Badge key={idx} variant="secondary" className="bg-white hover:bg-slate-100">{prof}</Badge>
@@ -147,7 +139,7 @@ export default function AIEstimatorPage() {
                   <CardHeader className="pb-3">
                     <CardTitle className="text-lg flex items-center gap-2">
                       <Wrench className="h-5 w-5 text-indigo-500" />
-                      Cost Breakdown
+                      {t.aiEstimator.breakdown}
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
@@ -161,7 +153,7 @@ export default function AIEstimatorPage() {
                         ))}
                       </ul>
                     ) : (
-                      <p className="text-sm text-slate-500 italic">No detailed breakdown provided.</p>
+                      <p className="text-sm text-slate-500 italic">{t.aiEstimator.noBreakdown}</p>
                     )}
                   </CardContent>
                 </Card>
@@ -170,7 +162,7 @@ export default function AIEstimatorPage() {
                   <CardHeader className="pb-3">
                     <CardTitle className="text-lg flex items-center gap-2">
                       <Package className="h-5 w-5 text-emerald-500" />
-                      Required Materials
+                      {t.aiEstimator.materials}
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
@@ -181,7 +173,7 @@ export default function AIEstimatorPage() {
                         ))}
                       </ul>
                     ) : (
-                      <p className="text-sm text-slate-500 italic">No specific materials listed.</p>
+                      <p className="text-sm text-slate-500 italic">{t.aiEstimator.noMaterials}</p>
                     )}
                   </CardContent>
                 </Card>

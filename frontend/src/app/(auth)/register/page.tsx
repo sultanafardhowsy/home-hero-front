@@ -7,15 +7,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import Link from "next/link";
+import { useLanguage } from "@/components/language-provider";
+import { apiUrl } from "@/lib/api";
 
 export default function RegisterPage() {
   const router = useRouter();
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    password: "",
-    role: "customer",
-  });
+  const { t } = useLanguage();
+  const [formData, setFormData] = useState({ name: "", email: "", password: "", role: "customer" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -27,34 +25,24 @@ export default function RegisterPage() {
     e.preventDefault();
     setError("");
     setLoading(true);
-
     try {
-      const response = await fetch("http://localhost:5000/api/auth/register", {
+      const response = await fetch(apiUrl("/api/auth/register"), {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
       });
-
       const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Registration failed");
-      }
-
-      // Store token (in a real app, you might use cookies or a global state provider)
+      if (!response.ok) throw new Error(data.message || "Registration failed");
       localStorage.setItem("token", data.token);
       localStorage.setItem("user", JSON.stringify(data));
-
-      // Redirect based on role
-      if (data.role === "provider") {
-        router.push("/dashboard/provider");
-      } else {
-        router.push("/dashboard/customer");
-      }
+      if (data.role === "provider") router.push("/dashboard/provider");
+      else router.push("/dashboard/customer");
     } catch (err: any) {
-      setError(err.message);
+      if (err.name === "TypeError" || err.message === "Failed to fetch") {
+        setError(t.login.errorServer);
+      } else {
+        setError(err.message || "Registration failed");
+      }
     } finally {
       setLoading(false);
     }
@@ -64,51 +52,45 @@ export default function RegisterPage() {
     <div className="flex-1 flex items-center justify-center bg-slate-50 p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-bold text-center">Create an account</CardTitle>
-          <CardDescription className="text-center">
-            Enter your information to get started with HomeHero
-          </CardDescription>
+          <CardTitle className="text-2xl font-bold text-center">{t.register.title}</CardTitle>
+          <CardDescription className="text-center">{t.register.subtitle}</CardDescription>
         </CardHeader>
         <form onSubmit={handleSubmit}>
           <CardContent className="space-y-4">
-            {error && (
-              <div className="bg-red-50 text-red-500 p-3 rounded-md text-sm">
-                {error}
-              </div>
-            )}
+            {error && <div className="bg-red-50 text-red-500 p-3 rounded-md text-sm">{error}</div>}
             <div className="space-y-2">
-              <Label htmlFor="name">Full Name</Label>
+              <Label htmlFor="name">{t.register.name}</Label>
               <Input id="name" placeholder="John Doe" required value={formData.name} onChange={handleChange} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">{t.register.email}</Label>
               <Input id="email" type="email" placeholder="m@example.com" required value={formData.email} onChange={handleChange} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
+              <Label htmlFor="password">{t.register.password}</Label>
               <Input id="password" type="password" required value={formData.password} onChange={handleChange} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="role">I want to join as a</Label>
+              <Label htmlFor="role">{t.register.role}</Label>
               <select
                 id="role"
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                 value={formData.role}
                 onChange={handleChange}
               >
-                <option value="customer">Customer (Hire Professionals)</option>
-                <option value="provider">Service Provider (Offer Services)</option>
+                <option value="customer">{t.register.roleCustomer}</option>
+                <option value="provider">{t.register.roleProvider}</option>
               </select>
             </div>
           </CardContent>
           <CardFooter className="flex flex-col space-y-4">
-            <Button className="w-full" type="submit" disabled={loading}>
-              {loading ? "Signing Up..." : "Sign Up"}
+            <Button className="w-full" type="submit" disabled={loading} id="register-submit-btn">
+              {loading ? t.register.creating : t.register.createAccount}
             </Button>
             <div className="text-center text-sm">
-              Already have an account?{" "}
+              {t.register.hasAccount}{" "}
               <Link href="/login" className="font-medium text-blue-600 hover:underline">
-                Sign in
+                {t.register.loginLink}
               </Link>
             </div>
           </CardFooter>
