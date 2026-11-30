@@ -37,6 +37,24 @@ interface ProviderProfile {
   rating: number;
   plan: "free" | "pro";
   serviceLimit: number | null; // null = unlimited
+  verified?: boolean;
+  reviewCount?: number;
+}
+
+interface ConnectStatus {
+  connected: boolean;
+  payoutsEnabled: boolean;
+  detailsSubmitted: boolean;
+}
+
+interface Review {
+  _id: string;
+  rating: number;
+  comment?: string;
+  reply?: string;
+  createdAt: string;
+  customer?: { name: string };
+  service?: { name: string };
 }
 
 // Used if the service catalog can't be loaded.
@@ -53,6 +71,10 @@ function ProviderDashboardContent() {
   const [profile, setProfile] = useState<ProviderProfile | null>(null);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [earned, setEarned] = useState(0);
+  const [pendingPayout, setPendingPayout] = useState(0);
+  const [connect, setConnect] = useState<ConnectStatus | null>(null);
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [allSkills, setAllSkills] = useState<string[]>(FALLBACK_SKILLS);
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
@@ -83,10 +105,11 @@ function ProviderDashboardContent() {
   const fetchBookings = useCallback(async () => {
     const [list, payments] = await Promise.all([
       apiFetch<Booking[]>("/api/bookings"),
-      apiFetch<{ totals: { earned?: number } }>("/api/payments/me"),
+      apiFetch<{ totals: { earned?: number; pendingPayout?: number } }>("/api/payments/me"),
     ]);
     setBookings(Array.isArray(list) ? list : []);
     setEarned(payments?.totals?.earned || 0);
+    setPendingPayout(payments?.totals?.pendingPayout || 0);
   }, []);
 
   const loadDashboard = useCallback(async () => {
@@ -104,6 +127,9 @@ function ProviderDashboardContent() {
       ]);
       applyProfile(me);
       if (!me.skills || me.skills.length === 0) setShowSetup(true);
+      // Payout status and reviews are extras: the dashboard works without them.
+      apiFetch<ConnectStatus>("/api/payments/connect/status").then(setConnect).catch(() => setConnect(null));
+      apiFetch<Review[]>(`/api/providers/${me._id}/reviews`, { auth: false }).then(setReviews).catch(() => undefined);
     } catch (e) {
       const err = e as ApiError;
       if (err.status === 401) router.push("/login");
@@ -143,6 +169,52 @@ function ProviderDashboardContent() {
         router.replace("/dashboard/provider");
       });
   }, [searchParams, user, router, loadDashboard, t]);
+
+  // Back from Stripe Connect onboarding.
+  useEffect(() => {
+    if (!user) return;
+    const state = searchParams.get("connect");
+    if (!state) return;
+    router.replace("/dashboard/provider");
+    if (state === "refresh") {
+      // The onboarding link expired: get a fresh one.
+      apiFetch<{ url: string }>("/api/payments/connect/onboard", { method: "POST" })
+        .then((d) => window.location.assign(d.url))
+        .catch((e) => setNotice({ kind: "error", text: (e as ApiError).message }));
+    } else {
+      apiFetch<ConnectStatus>("/api/payments/connect/status")
+        .then((st) => {
+          setConnect(st);
+          setNotice(st.payoutsEnabled
+            ? { kind: "success", text: t.flow.payoutsConnected }
+            : { kind: "info", text: t.flow.payoutsIncomplete });
+        })
+        .catch((e) => setNotice({ kind: "error", text: (e as ApiError).message }));
+    }
+  }, [searchParams, user, router, t]);
+
+  const openConnect = async () => {
+    setBillingLoading(true);
+    try {
+      const path = connect?.payoutsEnabled ? "/api/payments/connect/dashboard" : "/api/payments/connect/onboard";
+      const data = await apiFetch<{ url: string }>(path, { method: "POST" });
+      window.location.assign(data.url);
+    } catch (e) {
+      setNotice({ kind: "error", text: (e as ApiError).message });
+      setBillingLoading(false);
+    }
+  };
+
+  const sendReply = async (reviewId: string) => {
+    const reply = (replyDrafts[reviewId] || "").trim();
+    if (!reply) return;
+    try {
+      const updated = await apiFetch<Review>(`/api/reviews/${reviewId}/reply`, { method: "PATCH", body: { reply } });
+      setReviews((prev) => prev.map((r) => (r._id === reviewId ? { ...r, reply: updated.reply } : r)));
+    } catch (e) {
+      setNotice({ kind: "error", text: (e as ApiError).message });
+    }
+  };
 
   const isPro = profile?.plan === "pro";
   const limit = profile?.serviceLimit ?? null;
@@ -255,6 +327,7 @@ function ProviderDashboardContent() {
             <Badge className={isPro ? "bg-amber-100 text-amber-800 border-amber-200" : "bg-slate-100 text-slate-700"}>
               {isPro ? t.flow.proPlan : t.flow.freePlan}
             </Badge>
+            {profile?.verified && <Badge className="bg-sky-100 text-sky-800 border-sky-200">✓ {t.flow.verified}</Badge>}
           </h1>
           <p className="text-muted-foreground">
             {profile?.businessName || user.name} · {t.providerDash.subtitle}
@@ -375,7 +448,81 @@ function ProviderDashboardContent() {
             <CardTitle className="text-sm font-medium">{t.providerDash.totalEarnings}</CardTitle>
             <CardDescription className="text-xs">{t.flow.afterFee}</CardDescription>
           </CardHeader>
-          <CardContent><div className="text-2xl font-bold text-teal-700">${earned.toFixed(2)}</div></CardContent>
+          <CardContent>
+            <div className="text-2xl font-bold text-teal-700">${earned.toFixed(2)}</div>
+            {pendingPayout > 0 && (
+              <p className="text-xs text-amber-700 mt-1">${pendingPayout.toFixed(2)} {t.flow.pendingPayout}</p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        {/* Payouts */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              {t.flow.payoutsTitle}
+              {connect?.payoutsEnabled && <Badge className="bg-green-100 text-green-800">✓</Badge>}
+            </CardTitle>
+            <CardDescription>
+              {connect?.payoutsEnabled
+                ? t.flow.payoutsConnected
+                : connect?.connected
+                  ? t.flow.payoutsIncomplete
+                  : t.flow.payoutsNotSetup}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button size="sm" variant={connect?.payoutsEnabled ? "outline" : "default"} onClick={openConnect} disabled={billingLoading}>
+              {connect?.payoutsEnabled ? t.flow.payoutDashboard : connect?.connected ? t.flow.continueSetup : t.flow.setupPayouts}
+            </Button>
+          </CardContent>
+        </Card>
+
+        {/* Reviews */}
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              {t.flow.recentReviews}
+              {profile && (profile.reviewCount || 0) > 0 && (
+                <span className="ml-2 text-sm font-normal text-muted-foreground">
+                  ⭐ {profile.rating.toFixed(1)} ({profile.reviewCount})
+                </span>
+              )}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4 max-h-80 overflow-y-auto">
+            {reviews.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-4">{t.flow.noReviews}</p>
+            ) : (
+              reviews.slice(0, 10).map((r) => (
+                <div key={r._id} className="space-y-1 border-b pb-3 last:border-0">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-amber-500">{"★".repeat(r.rating)}<span className="text-slate-300">{"★".repeat(5 - r.rating)}</span></span>
+                    <span className="text-xs text-muted-foreground">{r.customer?.name} · {new Date(r.createdAt).toLocaleDateString()}</span>
+                  </div>
+                  {r.comment && <p className="text-sm text-slate-700">{r.comment}</p>}
+                  {r.reply ? (
+                    <p className="text-xs text-slate-500 border-l-2 pl-2">↳ {r.reply}</p>
+                  ) : (
+                    <div className="flex gap-2">
+                      <Input
+                        className="h-8 text-xs"
+                        placeholder={t.flow.replyPlaceholder}
+                        value={replyDrafts[r._id] || ""}
+                        maxLength={1000}
+                        onChange={(e) => setReplyDrafts((d) => ({ ...d, [r._id]: e.target.value }))}
+                      />
+                      <Button size="sm" variant="outline" className="h-8" onClick={() => sendReply(r._id)}>
+                        {t.flow.sendReply}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </CardContent>
         </Card>
       </div>
 

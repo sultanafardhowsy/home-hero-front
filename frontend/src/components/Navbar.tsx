@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/language-provider";
+import NotificationBell from "@/components/NotificationBell";
 
 export default function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -184,6 +185,7 @@ export default function Navbar() {
 
             {user ? (
               <>
+                <NotificationBell key={user.name} media="(min-width: 768px)" />
                 <Link href={`/dashboard/${user.role}`}>
                   <Button variant="ghost" size="sm" className="gap-2">
                     <LayoutDashboard className="h-4 w-4" />
@@ -229,6 +231,7 @@ export default function Navbar() {
 
           {/* Mobile menu button + Toggles */}
           <div className="md:hidden flex items-center gap-1">
+            {mounted && user && <NotificationBell key={user.name} media="(max-width: 767px)" />}
             {mounted && <LangToggle />}
 
             {mounted && (

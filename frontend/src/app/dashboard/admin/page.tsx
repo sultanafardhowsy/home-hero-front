@@ -6,6 +6,7 @@ import { Users, Briefcase, CalendarCheck, DollarSign, TrendingUp, XCircle, Loade
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/language-provider";
 import { apiFetch } from "@/lib/api";
+import AdminTools from "@/components/AdminTools";
 
 interface AdminStats {
   totalUsers: number;
@@ -62,7 +63,7 @@ export default function AdminDashboard() {
   }, []);
 
   const money = (n: number) =>
-    `${(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    `$${(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   const statCards = stats
     ? [
@@ -194,6 +195,8 @@ export default function AdminDashboard() {
               )}
             </CardContent>
           </Card>
+
+          <AdminTools />
         </>
       )}
     </div>

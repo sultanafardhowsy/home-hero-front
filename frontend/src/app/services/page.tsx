@@ -29,6 +29,7 @@ interface Provider {
   serviceArea?: string;
   experience?: string;
   plan?: "free" | "pro";
+  verified?: boolean;
 }
 
 const todayString = () => {
@@ -285,6 +286,7 @@ export default function ServicesPage() {
                           <p className="font-semibold text-slate-900 flex items-center gap-2">
                             {p.businessName}
                             {p.plan === "pro" && <Badge className="bg-amber-100 text-amber-800 border-amber-200">PRO</Badge>}
+                            {p.verified && <Badge className="bg-sky-100 text-sky-800 border-sky-200">✓ {t.flow.verified}</Badge>}
                           </p>
                           <p className="text-sm text-slate-500">
                             ⭐ {(p.rating || 0).toFixed(1)}{p.reviewCount ? ` (${p.reviewCount} ${t.flow.reviews})` : ""}

@@ -20,8 +20,60 @@ interface Booking {
   status: BookingStatus;
   cancelledBy?: string;
   refundedAt?: string;
+  reviewed?: boolean;
   service?: { name: string; image?: string };
   provider?: { businessName: string; rating?: number };
+}
+
+/** 1–5 star picker plus optional comment for a completed booking. */
+function ReviewForm({ bookingId, onDone }: { bookingId: string; onDone: (msg: string, ok: boolean) => void }) {
+  const { t } = useLanguage();
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const submit = async () => {
+    if (!rating) return;
+    setSaving(true);
+    try {
+      await apiFetch(`/api/bookings/${bookingId}/review`, { method: "POST", body: { rating, comment: comment.trim() || undefined } });
+      onDone(t.flow.thanksReview, true);
+    } catch (e) {
+      onDone((e as ApiError).message, false);
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="rounded-md border bg-slate-50 p-3 space-y-2">
+      <div className="flex gap-1" role="radiogroup" aria-label="Rating">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            key={n}
+            type="button"
+            role="radio"
+            aria-checked={rating === n}
+            aria-label={`${n} star${n > 1 ? "s" : ""}`}
+            onClick={() => setRating(n)}
+            className={`text-2xl leading-none ${n <= rating ? "text-amber-400" : "text-slate-300 hover:text-amber-200"}`}
+          >
+            ★
+          </button>
+        ))}
+      </div>
+      <textarea
+        value={comment}
+        onChange={(e) => setComment(e.target.value)}
+        maxLength={1000}
+        rows={2}
+        placeholder={t.flow.reviewPlaceholder}
+        className="w-full rounded-md border bg-white p-2 text-sm"
+      />
+      <Button size="sm" onClick={submit} disabled={!rating || saving}>
+        {saving ? t.common.processing : t.flow.submitReview}
+      </Button>
+    </div>
+  );
 }
 
 type Notice = { kind: "info" | "success" | "error"; text: string } | null;
@@ -34,6 +86,7 @@ function DashboardContent() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
   const verifiedSession = useRef<string | null>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -244,6 +297,14 @@ function DashboardContent() {
                           {t.flow.cancelBooking}
                         </Button>
                       )}
+                      {booking.status === "Completed" && !booking.reviewed && reviewingId !== booking._id && (
+                        <Button size="sm" variant="outline" onClick={() => setReviewingId(booking._id)}>
+                          ★ {t.flow.leaveReview}
+                        </Button>
+                      )}
+                      {booking.status === "Completed" && booking.reviewed && (
+                        <span className="text-xs text-muted-foreground self-center">✓ {t.flow.reviewed}</span>
+                      )}
                       {["Accepted", "Paid", "On the Way", "In Progress"].includes(booking.status) && (
                         <Link href={`/chat?bookingId=${booking._id}`}>
                           <Button size="sm" variant="ghost">💬 {t.flow.chat}</Button>
@@ -251,6 +312,18 @@ function DashboardContent() {
                       )}
                     </div>
                   </div>
+                  {reviewingId === booking._id && (
+                    <ReviewForm
+                      bookingId={booking._id}
+                      onDone={(text, ok) => {
+                        setNotice({ kind: ok ? "success" : "error", text });
+                        if (ok) {
+                          setReviewingId(null);
+                          loadData();
+                        }
+                      }}
+                    />
+                  )}
                   {i < bookings.length - 1 && <Separator />}
                 </div>
               ))
