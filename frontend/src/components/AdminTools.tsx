@@ -1,11 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { BadgeCheck, Banknote, Crown, Search, UserCog, Users } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
+import { EmptyState, Notice, Panel, RowButton, initialsOf } from "@/components/dashboard/ui";
 import { ApiError, apiFetch } from "@/lib/api";
 
 interface AdminUser {
@@ -105,100 +103,123 @@ export default function AdminTools() {
     });
   };
 
+  const roleStyle: Record<AdminUser["role"], string> = {
+    customer: "bg-slate-100 text-slate-700 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700",
+    provider: "bg-violet-50 text-violet-700 ring-violet-200 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-500/30",
+    admin: "bg-teal-50 text-teal-700 ring-teal-200 dark:bg-teal-500/10 dark:text-teal-300 dark:ring-teal-500/30",
+  };
+  const field =
+    "h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/30 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
+
   return (
     <div className="grid gap-6 lg:grid-cols-3">
       {error && (
-        <div className="lg:col-span-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
+        <div className="lg:col-span-3">
+          <Notice kind="error" text={error} onClose={() => setError(null)} />
+        </div>
       )}
 
-      <Card className="lg:col-span-2 shadow-sm">
-        <CardHeader className="space-y-3">
-          <CardTitle>{t.flow.usersTitle}</CardTitle>
-          <div className="flex gap-2">
-            <Input placeholder={t.flow.searchUsers} value={query} onChange={(e) => setQuery(e.target.value)} className="h-9" />
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              className="h-9 rounded-md border bg-white px-2 text-sm"
-              aria-label="Role"
-            >
-              <option value="">All</option>
-              <option value="customer">Customers</option>
-              <option value="provider">Providers</option>
-              <option value="admin">Admins</option>
-            </select>
+      <Panel icon={UserCog} tone="blue" title={t.flow.usersTitle} subtitle={`${users.length}`} className="lg:col-span-2" bodyClassName="p-0">
+        <div className="flex flex-col gap-2 border-b border-slate-100 p-4 sm:flex-row dark:border-slate-800">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input placeholder={t.flow.searchUsers} value={query} onChange={(e) => setQuery(e.target.value)} className={`${field} w-full pl-9`} />
           </div>
-        </CardHeader>
-        <CardContent className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <tbody className="divide-y">
-              {users.map((u) => (
-                <tr key={u._id} className={u.suspended ? "bg-red-50/50" : ""}>
-                  <td className="py-2 pr-3">
-                    <div className="font-medium">{u.provider?.businessName || u.name}</div>
-                    <div className="text-xs text-muted-foreground">{u.email}</div>
-                  </td>
-                  <td className="py-2 pr-3 space-x-1 whitespace-nowrap">
-                    <Badge variant="outline" className="capitalize">{u.role}</Badge>
-                    {u.provider?.plan === "pro" && <Badge className="bg-amber-100 text-amber-800">PRO</Badge>}
-                    {u.provider?.verified && <Badge className="bg-sky-100 text-sky-800">✓</Badge>}
-                    {u.suspended && <Badge className="bg-red-100 text-red-800">{t.flow.suspended}</Badge>}
-                  </td>
-                  <td className="py-2 text-right whitespace-nowrap space-x-1">
-                    {u.provider && (
-                      <Button size="sm" variant="outline" className="h-7 text-xs" disabled={busy !== null} onClick={() => toggleVerify(u)}>
-                        {u.provider.verified ? t.flow.unverify : t.flow.verify}
-                      </Button>
-                    )}
-                    {u.role !== "admin" && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className={`h-7 text-xs ${u.suspended ? "" : "text-red-600 border-red-200"}`}
-                        disabled={busy !== null}
-                        onClick={() => toggleSuspend(u)}
-                      >
-                        {u.suspended ? t.flow.unsuspend : t.flow.suspend}
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </CardContent>
-      </Card>
+          <select value={role} onChange={(e) => setRole(e.target.value)} className={field} aria-label="Role">
+            <option value="">All</option>
+            <option value="customer">Customers</option>
+            <option value="provider">Providers</option>
+            <option value="admin">Admins</option>
+          </select>
+        </div>
+        {users.length === 0 ? (
+          <EmptyState icon={Users} title="No users found." />
+        ) : (
+          <ul className="max-h-[28rem] divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
+            {users.map((u) => (
+              <li
+                key={u._id}
+                className={`flex flex-col gap-3 px-5 py-3 sm:flex-row sm:items-center ${u.suspended ? "bg-rose-50/60 dark:bg-rose-500/5" : "hover:bg-slate-50/70 dark:hover:bg-slate-800/40"}`}
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal-500 to-emerald-600 text-sm font-bold text-white">
+                    {initialsOf(u.provider?.businessName || u.name)}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="truncate font-medium text-slate-900 dark:text-white">{u.provider?.businessName || u.name}</div>
+                    <div className="truncate text-xs text-slate-500 dark:text-slate-400">{u.email}</div>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 capitalize ${roleStyle[u.role]}`}>{u.role}</span>
+                  {u.provider?.plan === "pro" && (
+                    <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30">
+                      <Crown className="h-3 w-3" /> PRO
+                    </span>
+                  )}
+                  {u.provider?.verified && (
+                    <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 bg-sky-50 text-sky-700 ring-sky-200 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-500/30">
+                      <BadgeCheck className="h-3 w-3" /> {t.flow.verified}
+                    </span>
+                  )}
+                  {u.suspended && (
+                    <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/30">
+                      {t.flow.suspended}
+                    </span>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  {u.provider && (
+                    <RowButton variant="outline" disabled={busy !== null} onClick={() => toggleVerify(u)}>
+                      {u.provider.verified ? t.flow.unverify : t.flow.verify}
+                    </RowButton>
+                  )}
+                  {u.role !== "admin" && (
+                    <RowButton variant={u.suspended ? "outline" : "danger"} disabled={busy !== null} onClick={() => toggleSuspend(u)}>
+                      {u.suspended ? t.flow.unsuspend : t.flow.suspend}
+                    </RowButton>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
 
-      <Card className="shadow-sm">
-        <CardHeader>
-          <CardTitle>
-            {t.flow.pendingPayouts}
-            {payouts.total > 0 && <span className="ml-2 text-base text-amber-700">${payouts.total.toFixed(2)}</span>}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {payouts.payments.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-4">{t.flow.noPendingPayouts}</p>
-          ) : (
-            payouts.payments.map((p) => (
-              <div key={p._id} className="flex items-center justify-between gap-2 border-b pb-2 last:border-0">
-                <div>
-                  <div className="text-sm font-medium">{p.provider?.businessName || "Provider"}</div>
-                  <div className="text-xs text-muted-foreground">
+      <Panel
+        icon={Banknote}
+        tone="amber"
+        title={t.flow.pendingPayouts}
+        action={
+          payouts.total > 0 ? (
+            <span className="rounded-full bg-amber-500 px-2.5 py-0.5 text-xs font-bold text-white">${payouts.total.toFixed(2)}</span>
+          ) : undefined
+        }
+        bodyClassName="p-0"
+      >
+        {payouts.payments.length === 0 ? (
+          <EmptyState icon={Banknote} title={t.flow.noPendingPayouts} />
+        ) : (
+          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+            {payouts.payments.map((p) => (
+              <li key={p._id} className="flex items-center justify-between gap-3 px-5 py-4">
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-semibold text-slate-900 dark:text-white">{p.provider?.businessName || "Provider"}</div>
+                  <div className="truncate text-xs text-slate-500 dark:text-slate-400">
                     {p.provider?.user?.email} · {new Date(p.createdAt).toLocaleDateString()}
                   </div>
                 </div>
-                <div className="text-right">
-                  <div className="text-sm font-semibold">${p.providerAmount.toFixed(2)}</div>
-                  <Button size="sm" variant="outline" className="h-7 text-xs mt-1" disabled={busy !== null} onClick={() => markPaid(p)}>
+                <div className="flex shrink-0 flex-col items-end gap-1.5">
+                  <span className="text-base font-extrabold text-slate-900 dark:text-white">${p.providerAmount.toFixed(2)}</span>
+                  <RowButton variant="success" disabled={busy !== null} onClick={() => markPaid(p)}>
                     {t.flow.markPaid}
-                  </Button>
+                  </RowButton>
                 </div>
-              </div>
-            ))
-          )}
-        </CardContent>
-      </Card>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
     </div>
   );
 }

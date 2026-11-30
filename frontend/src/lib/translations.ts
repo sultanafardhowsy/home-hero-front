@@ -279,6 +279,8 @@ export const translations = {
       markPaid: "Mark paid",
       payoutReferencePrompt: "Payment reference (e.g. bank or bKash transaction ID):",
       noPendingPayouts: "No payouts waiting.",
+      revenueMix: "Revenue sources",
+      bookingsOverview: "Bookings overview",
     },
   },
 
@@ -560,6 +562,8 @@ export const translations = {
       markPaid: "পরিশোধিত চিহ্নিত করুন",
       payoutReferencePrompt: "পেমেন্ট রেফারেন্স (যেমন ব্যাংক বা বিকাশ ট্রানজ্যাকশন আইডি):",
       noPendingPayouts: "কোনো পেআউট বাকি নেই।",
+      revenueMix: "আয়ের উৎস",
+      bookingsOverview: "বুকিং সারসংক্ষেপ",
     },
   },
 };

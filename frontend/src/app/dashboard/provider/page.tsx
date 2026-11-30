@@ -3,13 +3,16 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import {
+  BadgeCheck, Banknote, Briefcase, CalendarDays, CheckCircle2, Clock, Crown, Hourglass, Inbox, MapPin,
+  MessageCircle, Navigation, Pencil, Play, Settings2, Star, Wallet, X,
+} from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
-import { REALTIME_ENABLED, ApiError, apiFetch, getStoredUser, StoredUser, BookingStatus, STATUS_STYLES } from "@/lib/api";
+import { REALTIME_ENABLED, ApiError, apiFetch, getStoredUser, StoredUser, BookingStatus } from "@/lib/api";
+import {
+  BannerBadge, BannerButton, DashboardLoading, DashboardShell, EmptyState, HeroBanner, Meta, Notice, Panel,
+  RowButton, StatCard, StatusPill, Tile, initialsOf,
+} from "@/components/dashboard/ui";
 
 interface Booking {
   _id: string;
@@ -21,7 +24,7 @@ interface Booking {
   price: number;
   providerEarnings?: number;
   cancelledBy?: string;
-  service?: { name: string };
+  service?: { name: string; image?: string };
   customer?: { name: string; email: string; phone?: string };
 }
 
@@ -63,7 +66,7 @@ const FALLBACK_SKILLS = [
   "Gardening", "Assembly", "Roofing", "HVAC", "Carpentry", "Pest Control",
 ];
 
-type Notice = { kind: "info" | "success" | "error"; text: string } | null;
+type NoticeState = { kind: "info" | "success" | "error"; text: string } | null;
 
 function ProviderDashboardContent() {
   const { t } = useLanguage();
@@ -81,7 +84,7 @@ function ProviderDashboardContent() {
   const [billingLoading, setBillingLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [showSetup, setShowSetup] = useState(false);
-  const [notice, setNotice] = useState<Notice>(null);
+  const [notice, setNotice] = useState<NoticeState>(null);
   const [businessName, setBusinessName] = useState("");
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [pricing, setPricing] = useState("75");
@@ -276,344 +279,378 @@ function ProviderDashboardContent() {
     });
   };
 
-  if (loading || !user) {
-    return (
-      <div className="p-8 min-h-screen bg-slate-50 flex items-center justify-center">
-        <p className="text-muted-foreground animate-pulse">{t.common.loading}</p>
-      </div>
-    );
-  }
+  if (loading || !user) return <DashboardLoading label={t.common.loading} />;
 
   const pendingBookings = bookings.filter((b) => b.status === "Pending");
   const activeBookings = bookings.filter((b) => ["Accepted", "Paid", "On the Way", "In Progress"].includes(b.status));
   const completedBookings = bookings.filter((b) => b.status === "Completed");
+  const displayName = profile?.businessName || user.name;
 
-  const noticeStyles = {
-    info: "bg-blue-50 border-blue-200 text-blue-800",
-    success: "bg-green-50 border-green-200 text-green-800",
-    error: "bg-red-50 border-red-200 text-red-800",
-  };
+  const inputCls =
+    "w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/30 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
+  const labelCls = "text-sm font-medium text-slate-700 dark:text-slate-300";
 
   const jobActions = (b: Booking) => {
     const busy = busyId !== null;
-    const btn = (label: string, status: BookingStatus, cls: string) => (
-      <Button key={status} size="sm" disabled={busy} onClick={() => updateStatus(b._id, status)} className={`flex-1 ${cls}`}>
-        {busyId === b._id ? t.common.processing : label}
-      </Button>
-    );
+    const label = (text: string) => (busyId === b._id ? t.common.processing : text);
     switch (b.status) {
       case "Accepted":
-        return <p className="text-xs text-blue-700">⏳ {t.flow.awaitingPayment}</p>;
+        return (
+          <span className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-2 text-xs font-medium text-blue-700 dark:bg-blue-500/10 dark:text-blue-300">
+            <Hourglass className="h-3.5 w-3.5" /> {t.flow.awaitingPayment}
+          </span>
+        );
       case "Paid":
-        return [
-          btn(t.flow.onMyWay, "On the Way", "bg-indigo-600 hover:bg-indigo-700 text-white"),
-          btn(t.flow.startJob, "In Progress", "bg-violet-600 hover:bg-violet-700 text-white"),
-        ];
+        return (
+          <>
+            <RowButton variant="outline" disabled={busy} onClick={() => updateStatus(b._id, "On the Way")}>
+              <Navigation className="h-4 w-4" /> {label(t.flow.onMyWay)}
+            </RowButton>
+            <RowButton disabled={busy} onClick={() => updateStatus(b._id, "In Progress")}>
+              <Play className="h-4 w-4" /> {label(t.flow.startJob)}
+            </RowButton>
+          </>
+        );
       case "On the Way":
-        return [btn(t.flow.startJob, "In Progress", "bg-violet-600 hover:bg-violet-700 text-white")];
+        return (
+          <RowButton disabled={busy} onClick={() => updateStatus(b._id, "In Progress")}>
+            <Play className="h-4 w-4" /> {label(t.flow.startJob)}
+          </RowButton>
+        );
       case "In Progress":
-        return [btn(t.flow.completeJob, "Completed", "bg-teal-600 hover:bg-teal-700 text-white")];
+        return (
+          <RowButton variant="success" disabled={busy} onClick={() => updateStatus(b._id, "Completed")}>
+            <CheckCircle2 className="h-4 w-4" /> {label(t.flow.completeJob)}
+          </RowButton>
+        );
       default:
         return null;
     }
   };
 
-  return (
-    <div className="p-8 space-y-8 min-h-screen bg-slate-50">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
-            {t.providerDash.welcome}
-            <Badge className={isPro ? "bg-amber-100 text-amber-800 border-amber-200" : "bg-slate-100 text-slate-700"}>
-              {isPro ? t.flow.proPlan : t.flow.freePlan}
-            </Badge>
-            {profile?.verified && <Badge className="bg-sky-100 text-sky-800 border-sky-200">✓ {t.flow.verified}</Badge>}
-          </h1>
-          <p className="text-muted-foreground">
-            {profile?.businessName || user.name} · {t.providerDash.subtitle}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            size="sm"
-            onClick={openBilling}
-            disabled={billingLoading}
-            className={isPro ? "" : "bg-amber-500 hover:bg-amber-600 text-white"}
-            variant={isPro ? "outline" : "default"}
-          >
-            {billingLoading ? t.common.processing : isPro ? t.flow.manageBilling : `⭐ ${t.flow.upgrade}`}
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => setShowSetup(!showSetup)}>
-            {showSetup ? "Hide Profile" : "Edit Profile"}
-          </Button>
+  const jobRow = (booking: Booking, actions: React.ReactNode) => (
+    <li key={booking._id} className="p-5 transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+      <div className="flex items-start gap-4">
+        <Tile>{booking.service?.image || "🛠️"}</Tile>
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold text-slate-900 dark:text-white">{booking.service?.name || "Home Service"}</h3>
+            <span className="text-lg font-extrabold text-slate-900 dark:text-white">${booking.price || 0}</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm text-slate-600 dark:text-slate-300">{booking.customer?.name || "Customer"}</p>
+            {booking.status !== "Pending" && <StatusPill status={booking.status} label={t.flow.status[booking.status]} />}
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            <Meta icon={CalendarDays}>{new Date(booking.date).toLocaleDateString()}</Meta>
+            <Meta icon={Clock}>{booking.time}</Meta>
+            <Meta icon={MapPin}>{booking.address}</Meta>
+          </div>
+          {booking.notes && (
+            <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm italic text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
+              “{booking.notes}”
+            </p>
+          )}
+          {booking.providerEarnings != null && (
+            <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">+${booking.providerEarnings} {t.flow.afterFee}</p>
+          )}
+          {actions && <div className="flex flex-wrap items-center gap-2 pt-2">{actions}</div>}
         </div>
       </div>
+    </li>
+  );
 
-      {notice && (
-        <div className={`rounded-lg border p-4 text-sm flex justify-between items-start gap-4 ${noticeStyles[notice.kind]}`}>
-          <span>{notice.text}</span>
-          <button type="button" className="opacity-60 hover:opacity-100" onClick={() => setNotice(null)} aria-label="Dismiss">✕</button>
-        </div>
-      )}
+  return (
+    <DashboardShell>
+      <HeroBanner
+        initials={initialsOf(displayName)}
+        eyebrow={t.providerDash.welcome}
+        title={displayName}
+        subtitle={t.providerDash.subtitle}
+        badges={
+          <>
+            <BannerBadge tone={isPro ? "gold" : "light"}>
+              {isPro && <Crown className="h-3.5 w-3.5" />} {isPro ? t.flow.proPlan : t.flow.freePlan}
+            </BannerBadge>
+            {profile?.verified && (
+              <BannerBadge tone="sky">
+                <BadgeCheck className="h-3.5 w-3.5" /> {t.flow.verified}
+              </BannerBadge>
+            )}
+            {(profile?.reviewCount || 0) > 0 && (
+              <BannerBadge>
+                <Star className="h-3.5 w-3.5 fill-amber-300 text-amber-300" /> {profile!.rating.toFixed(1)} ({profile!.reviewCount})
+              </BannerBadge>
+            )}
+          </>
+        }
+        actions={
+          <>
+            <BannerButton variant={isPro ? "secondary" : "gold"} onClick={openBilling} disabled={billingLoading}>
+              <Crown className="h-4 w-4" />
+              {billingLoading ? t.common.processing : isPro ? t.flow.manageBilling : t.flow.upgrade}
+            </BannerButton>
+            <BannerButton onClick={() => setShowSetup(!showSetup)}>
+              {showSetup ? <X className="h-4 w-4" /> : <Pencil className="h-4 w-4" />}
+              {showSetup ? "Close" : "Edit Profile"}
+            </BannerButton>
+          </>
+        }
+      />
+
+      {notice && <Notice kind={notice.kind} text={notice.text} onClose={() => setNotice(null)} />}
 
       {showSetup && (
-        <Card className="border-teal-200 bg-teal-50/30">
-          <CardHeader>
-            <CardTitle className="text-teal-800">
-              {profile?.skills?.length === 0 ? "⚙️ Complete Your Provider Profile" : "Edit Your Profile"}
-            </CardTitle>
-            <CardDescription>
-              {profile?.skills?.length === 0
-                ? "Set your business name and services so customers can find and book you."
-                : "Update your business information and services."}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="grid md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="businessName">Business Name *</Label>
-                <Input id="businessName" placeholder="e.g. John's Plumbing Services" value={businessName} onChange={(e) => setBusinessName(e.target.value)} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="pricing">Hourly Rate (USD) *</Label>
-                <Input id="pricing" type="number" min={0} placeholder="75" value={pricing} onChange={(e) => setPricing(e.target.value)} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="experience">Years of Experience</Label>
-                <Input id="experience" placeholder="e.g. 5 years" value={experience} onChange={(e) => setExperience(e.target.value)} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="serviceArea">{t.flow.serviceArea}</Label>
-                <Input id="serviceArea" placeholder={t.flow.serviceAreaPlaceholder} value={serviceArea} onChange={(e) => setServiceArea(e.target.value)} />
-              </div>
+        <Panel
+          icon={Settings2}
+          title={profile?.skills?.length === 0 ? "Complete Your Provider Profile" : "Edit Your Profile"}
+          subtitle={
+            profile?.skills?.length === 0
+              ? "Set your business name and services so customers can find and book you."
+              : "Update your business information and services."
+          }
+        >
+          <div className="space-y-6">
+            <div className="grid gap-4 md:grid-cols-2">
+              <label className="space-y-1.5">
+                <span className={labelCls}>Business Name *</span>
+                <input className={inputCls} placeholder="e.g. John's Plumbing Services" value={businessName} onChange={(e) => setBusinessName(e.target.value)} />
+              </label>
+              <label className="space-y-1.5">
+                <span className={labelCls}>Hourly Rate (USD) *</span>
+                <input className={inputCls} type="number" min={0} placeholder="75" value={pricing} onChange={(e) => setPricing(e.target.value)} />
+              </label>
+              <label className="space-y-1.5">
+                <span className={labelCls}>Years of Experience</span>
+                <input className={inputCls} placeholder="e.g. 5 years" value={experience} onChange={(e) => setExperience(e.target.value)} />
+              </label>
+              <label className="space-y-1.5">
+                <span className={labelCls}>{t.flow.serviceArea}</span>
+                <input className={inputCls} placeholder={t.flow.serviceAreaPlaceholder} value={serviceArea} onChange={(e) => setServiceArea(e.target.value)} />
+              </label>
             </div>
-            <label className="flex items-center gap-2 text-sm">
+
+            <label className="flex w-fit cursor-pointer items-center gap-3 rounded-xl bg-slate-50 px-4 py-3 text-sm font-medium text-slate-700 ring-1 ring-slate-200 dark:bg-slate-800/60 dark:text-slate-200 dark:ring-slate-700">
               <input type="checkbox" checked={availability} onChange={(e) => setAvailability(e.target.checked)} className="h-4 w-4 accent-teal-600" />
               {t.flow.acceptingJobs}
             </label>
-            <div className="space-y-2">
-              <Label>
-                Services *{" "}
-                <span className="text-muted-foreground font-normal">{isPro ? t.flow.skillsHintPro : t.flow.skillsHintFree}</span>
-              </Label>
+
+            <div className="space-y-3">
+              <p className={labelCls}>
+                Services * <span className="font-normal text-slate-500 dark:text-slate-400">{isPro ? t.flow.skillsHintPro : t.flow.skillsHintFree}</span>
+              </p>
               <div className="flex flex-wrap gap-2">
-                {allSkills.map((skill) => (
-                  <button
-                    key={skill} type="button" onClick={() => toggleSkill(skill)}
-                    className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
-                      selectedSkills.includes(skill)
-                        ? "bg-teal-600 text-white border-teal-600"
-                        : "bg-white text-slate-600 border-slate-300 hover:border-teal-400"
-                    }`}
-                  >{skill}</button>
-                ))}
+                {allSkills.map((skill) => {
+                  const on = selectedSkills.includes(skill);
+                  return (
+                    <button
+                      key={skill}
+                      type="button"
+                      onClick={() => toggleSkill(skill)}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-all ${
+                        on
+                          ? "bg-teal-600 text-white shadow-md shadow-teal-600/20"
+                          : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-teal-400 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700"
+                      }`}
+                    >
+                      {on && <CheckCircle2 className="h-4 w-4" />} {skill}
+                    </button>
+                  );
+                })}
               </div>
               {!isPro && (
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-md bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">
-                  <span className="flex-1">{t.flow.freeLimit}</span>
-                  <Button size="sm" onClick={openBilling} disabled={billingLoading} className="bg-amber-500 hover:bg-amber-600 text-white">
+                <div className="flex flex-col gap-3 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 p-4 ring-1 ring-amber-200 sm:flex-row sm:items-center dark:from-amber-500/10 dark:to-orange-500/10 dark:ring-amber-500/30">
+                  <Crown className="h-5 w-5 shrink-0 text-amber-500" />
+                  <span className="flex-1 text-sm text-amber-900 dark:text-amber-200">{t.flow.freeLimit}</span>
+                  <button
+                    type="button"
+                    onClick={openBilling}
+                    disabled={billingLoading}
+                    className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-semibold text-amber-950 shadow-sm hover:bg-amber-300 disabled:opacity-60"
+                  >
                     {t.flow.upgrade}
-                  </Button>
+                  </button>
                 </div>
               )}
               {!!profile?.inactiveSkills?.length && (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   {t.flow.hiddenServices} {profile.inactiveSkills.join(", ")}
                 </p>
               )}
             </div>
-            <Button onClick={saveProfile} disabled={profileLoading} className="bg-teal-600 hover:bg-teal-700 text-white">
+
+            <RowButton onClick={saveProfile} disabled={profileLoading}>
               {profileLoading ? t.common.loading : t.common.save + " Profile"}
-            </Button>
-          </CardContent>
-        </Card>
+            </RowButton>
+          </div>
+        </Panel>
       )}
 
-      {/* Stats */}
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">{t.providerDash.newBookings}</CardTitle></CardHeader>
-          <CardContent><div className="text-2xl font-bold text-amber-600">{pendingBookings.length}</div></CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">{t.providerDash.activeJobs}</CardTitle></CardHeader>
-          <CardContent><div className="text-2xl font-bold text-blue-600">{activeBookings.length}</div></CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">{t.providerDash.completed}</CardTitle></CardHeader>
-          <CardContent><div className="text-2xl font-bold text-green-600">{completedBookings.length}</div></CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">{t.providerDash.totalEarnings}</CardTitle>
-            <CardDescription className="text-xs">{t.flow.afterFee}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-teal-700">${earned.toFixed(2)}</div>
-            {pendingPayout > 0 && (
-              <p className="text-xs text-amber-700 mt-1">${pendingPayout.toFixed(2)} {t.flow.pendingPayout}</p>
-            )}
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <StatCard icon={Inbox} tone="amber" label={t.providerDash.newBookings} value={pendingBookings.length} />
+        <StatCard icon={Briefcase} tone="blue" label={t.providerDash.activeJobs} value={activeBookings.length} />
+        <StatCard icon={CheckCircle2} tone="emerald" label={t.providerDash.completed} value={completedBookings.length} />
+        <StatCard
+          icon={Wallet}
+          tone="teal"
+          label={t.providerDash.totalEarnings}
+          value={`$${earned.toFixed(2)}`}
+          hint={
+            pendingPayout > 0 ? (
+              <span className="font-medium text-amber-600 dark:text-amber-400">
+                ${pendingPayout.toFixed(2)} {t.flow.pendingPayout}
+              </span>
+            ) : (
+              t.flow.afterFee
+            )
+          }
+        />
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        {/* Payouts */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              {t.flow.payoutsTitle}
-              {connect?.payoutsEnabled && <Badge className="bg-green-100 text-green-800">✓</Badge>}
-            </CardTitle>
-            <CardDescription>
-              {connect?.payoutsEnabled
-                ? t.flow.payoutsConnected
-                : connect?.connected
-                  ? t.flow.payoutsIncomplete
-                  : t.flow.payoutsNotSetup}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button size="sm" variant={connect?.payoutsEnabled ? "outline" : "default"} onClick={openConnect} disabled={billingLoading}>
-              {connect?.payoutsEnabled ? t.flow.payoutDashboard : connect?.connected ? t.flow.continueSetup : t.flow.setupPayouts}
-            </Button>
-          </CardContent>
-        </Card>
-
-        {/* Reviews */}
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              {t.flow.recentReviews}
-              {profile && (profile.reviewCount || 0) > 0 && (
-                <span className="ml-2 text-sm font-normal text-muted-foreground">
-                  ⭐ {profile.rating.toFixed(1)} ({profile.reviewCount})
-                </span>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Panel
+          icon={Inbox}
+          tone="amber"
+          title="Incoming Requests"
+          action={
+            pendingBookings.length > 0 ? (
+              <span className="rounded-full bg-amber-500 px-2.5 py-0.5 text-xs font-bold text-white">{pendingBookings.length}</span>
+            ) : undefined
+          }
+          bodyClassName="p-0"
+        >
+          {pendingBookings.length === 0 ? (
+            <EmptyState
+              icon={Inbox}
+              title="No pending requests yet."
+              text={!profile?.skills || profile.skills.length === 0 ? "Complete your profile above to appear in customer searches." : undefined}
+            />
+          ) : (
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+              {pendingBookings.map((booking) =>
+                jobRow(
+                  booking,
+                  <>
+                    <RowButton variant="success" disabled={busyId !== null} onClick={() => updateStatus(booking._id, "Accepted")}>
+                      <CheckCircle2 className="h-4 w-4" /> Accept
+                    </RowButton>
+                    <RowButton variant="danger" disabled={busyId !== null} onClick={() => updateStatus(booking._id, "Cancelled")}>
+                      <X className="h-4 w-4" /> Decline
+                    </RowButton>
+                  </>
+                )
               )}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4 max-h-80 overflow-y-auto">
-            {reviews.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-4">{t.flow.noReviews}</p>
-            ) : (
-              reviews.slice(0, 10).map((r) => (
-                <div key={r._id} className="space-y-1 border-b pb-3 last:border-0">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-amber-500">{"★".repeat(r.rating)}<span className="text-slate-300">{"★".repeat(5 - r.rating)}</span></span>
-                    <span className="text-xs text-muted-foreground">{r.customer?.name} · {new Date(r.createdAt).toLocaleDateString()}</span>
+            </ul>
+          )}
+        </Panel>
+
+        <Panel icon={Briefcase} tone="blue" title="Active Jobs & Schedule" bodyClassName="p-0">
+          {activeBookings.length === 0 && completedBookings.length === 0 ? (
+            <EmptyState icon={Briefcase} title="No active or completed jobs yet." />
+          ) : (
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+              {[...activeBookings, ...completedBookings.slice(0, 3)].map((booking) =>
+                jobRow(
+                  booking,
+                  <>
+                    {jobActions(booking)}
+                    {REALTIME_ENABLED && booking.status !== "Completed" && (
+                      <Link href={`/chat?bookingId=${booking._id}`}>
+                        <RowButton variant="ghost">
+                          <MessageCircle className="h-4 w-4" /> {t.flow.chat}
+                        </RowButton>
+                      </Link>
+                    )}
+                  </>
+                )
+              )}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel
+          icon={Banknote}
+          tone="emerald"
+          title={t.flow.payoutsTitle}
+          action={
+            connect?.payoutsEnabled ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30">
+                <CheckCircle2 className="h-3.5 w-3.5" /> Active
+              </span>
+            ) : undefined
+          }
+        >
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <p className="flex-1 text-sm text-slate-600 dark:text-slate-300">
+              {connect?.payoutsEnabled ? t.flow.payoutsConnected : connect?.connected ? t.flow.payoutsIncomplete : t.flow.payoutsNotSetup}
+            </p>
+            <RowButton variant={connect?.payoutsEnabled ? "outline" : "primary"} onClick={openConnect} disabled={billingLoading}>
+              <Banknote className="h-4 w-4" />
+              {connect?.payoutsEnabled ? t.flow.payoutDashboard : connect?.connected ? t.flow.continueSetup : t.flow.setupPayouts}
+            </RowButton>
+          </div>
+        </Panel>
+
+        <Panel
+          icon={Star}
+          tone="amber"
+          title={t.flow.recentReviews}
+          action={
+            profile && (profile.reviewCount || 0) > 0 ? (
+              <span className="inline-flex items-center gap-1 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                <Star className="h-4 w-4 fill-amber-400 text-amber-400" /> {profile.rating.toFixed(1)}
+                <span className="font-normal text-slate-500 dark:text-slate-400">({profile.reviewCount})</span>
+              </span>
+            ) : undefined
+          }
+          bodyClassName="max-h-96 overflow-y-auto"
+        >
+          {reviews.length === 0 ? (
+            <EmptyState icon={Star} title={t.flow.noReviews} />
+          ) : (
+            <div className="space-y-4">
+              {reviews.slice(0, 10).map((r) => (
+                <div key={r._id} className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/50">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex">
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <Star key={n} className={`h-4 w-4 ${n <= r.rating ? "fill-amber-400 text-amber-400" : "text-slate-300 dark:text-slate-600"}`} />
+                      ))}
+                    </div>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                      {r.customer?.name} · {new Date(r.createdAt).toLocaleDateString()}
+                    </span>
                   </div>
-                  {r.comment && <p className="text-sm text-slate-700">{r.comment}</p>}
+                  {r.comment && <p className="mt-2 text-sm text-slate-700 dark:text-slate-200">{r.comment}</p>}
                   {r.reply ? (
-                    <p className="text-xs text-slate-500 border-l-2 pl-2">↳ {r.reply}</p>
+                    <p className="mt-3 border-l-2 border-teal-400 pl-3 text-sm text-slate-600 dark:text-slate-300">{r.reply}</p>
                   ) : (
-                    <div className="flex gap-2">
-                      <Input
-                        className="h-8 text-xs"
+                    <div className="mt-3 flex gap-2">
+                      <input
+                        className={`${inputCls} py-2`}
                         placeholder={t.flow.replyPlaceholder}
                         value={replyDrafts[r._id] || ""}
                         maxLength={1000}
                         onChange={(e) => setReplyDrafts((d) => ({ ...d, [r._id]: e.target.value }))}
                       />
-                      <Button size="sm" variant="outline" className="h-8" onClick={() => sendReply(r._id)}>
+                      <RowButton variant="outline" onClick={() => sendReply(r._id)}>
                         {t.flow.sendReply}
-                      </Button>
+                      </RowButton>
                     </div>
                   )}
                 </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
+              ))}
+            </div>
+          )}
+        </Panel>
       </div>
-
-      <div className="grid gap-6 md:grid-cols-2">
-        {/* Incoming Requests */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              Incoming Requests
-              {pendingBookings.length > 0 && <Badge className="bg-amber-500 text-white">{pendingBookings.length}</Badge>}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {pendingBookings.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <p className="text-sm">No pending requests yet.</p>
-                {(!profile?.skills || profile.skills.length === 0) && (
-                  <p className="text-xs mt-2 text-amber-600">Complete your profile above to appear in customer searches.</p>
-                )}
-              </div>
-            ) : (
-              pendingBookings.map((booking) => (
-                <div key={booking._id} className="p-4 border rounded-lg space-y-3 bg-white">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <h4 className="font-semibold text-slate-900">{booking.service?.name || "Home Service"}</h4>
-                      <p className="text-sm text-slate-600">Client: {booking.customer?.name || "Customer"}</p>
-                      <p className="text-sm text-slate-500">{new Date(booking.date).toLocaleDateString()} at {booking.time}</p>
-                      <p className="text-sm text-slate-500">📍 {booking.address}</p>
-                      {booking.notes && <p className="text-sm text-slate-500 italic">“{booking.notes}”</p>}
-                    </div>
-                    <div className="text-right">
-                      <div className="font-bold text-blue-700">${booking.price || 0}</div>
-                    </div>
-                  </div>
-                  <div className="flex space-x-2">
-                    <Button disabled={busyId !== null} onClick={() => updateStatus(booking._id, "Accepted")} className="w-full bg-green-600 hover:bg-green-700 text-white">✓ Accept</Button>
-                    <Button disabled={busyId !== null} onClick={() => updateStatus(booking._id, "Cancelled")} variant="outline" className="w-full text-red-600 border-red-200 hover:bg-red-50">✕ Decline</Button>
-                  </div>
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Active Jobs */}
-        <Card>
-          <CardHeader><CardTitle>Active Jobs &amp; Schedule</CardTitle></CardHeader>
-          <CardContent className="space-y-4">
-            {activeBookings.length === 0 && completedBookings.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-8 text-center">No active or completed jobs yet.</p>
-            ) : (
-              [...activeBookings, ...completedBookings.slice(0, 3)].map((booking) => (
-                <div key={booking._id} className="p-4 border rounded-lg space-y-2 bg-white">
-                  <div className="flex justify-between items-start gap-2">
-                    <div>
-                      <h4 className="font-semibold text-slate-900">{booking.service?.name || "Home Service"}</h4>
-                      <p className="text-sm text-slate-600">Client: {booking.customer?.name || "Customer"}</p>
-                      <p className="text-sm text-slate-500">{new Date(booking.date).toLocaleDateString()} at {booking.time}</p>
-                      <p className="text-xs text-slate-500">📍 {booking.address}</p>
-                    </div>
-                    <div className="text-right space-y-1">
-                      <Badge variant="outline" className={STATUS_STYLES[booking.status]}>
-                        {t.flow.status[booking.status] || booking.status}
-                      </Badge>
-                      {booking.providerEarnings != null && (
-                        <p className="text-xs text-teal-700 font-semibold">+${booking.providerEarnings}</p>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 mt-2">
-                    {jobActions(booking)}
-                    {REALTIME_ENABLED && booking.status !== "Completed" && (
-                      <Link href={`/chat?bookingId=${booking._id}`}>
-                        <Button size="sm" variant="ghost">💬 {t.flow.chat}</Button>
-                      </Link>
-                    )}
-                  </div>
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+    </DashboardShell>
   );
 }
 
 export default function ProviderDashboard() {
   return (
-    <Suspense fallback={<div className="p-8">Loading dashboard...</div>}>
+    <Suspense fallback={<DashboardLoading label="Loading dashboard..." />}>
       <ProviderDashboardContent />
     </Suspense>
   );

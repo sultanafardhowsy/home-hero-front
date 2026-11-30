@@ -3,13 +3,16 @@
 import { useEffect, useRef, useState, Suspense, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { Button } from "@/components/ui/button";
+import {
+  CalendarClock, CalendarDays, CheckCircle2, ClipboardList, Clock, CreditCard, MapPin,
+  MessageCircle, Search, Sparkles, Star, Wallet,
+} from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
-import { REALTIME_ENABLED, ApiError, apiFetch, getStoredUser, StoredUser, BookingStatus, STATUS_STYLES } from "@/lib/api";
+import { REALTIME_ENABLED, ApiError, apiFetch, getStoredUser, StoredUser, BookingStatus } from "@/lib/api";
+import {
+  BannerButton, DashboardLoading, DashboardShell, EmptyState, HeroBanner, Meta, Notice, Panel,
+  RowButton, StatCard, StatusPill, Tile, initialsOf,
+} from "@/components/dashboard/ui";
 
 interface Booking {
   _id: string;
@@ -45,7 +48,7 @@ function ReviewForm({ bookingId, onDone }: { bookingId: string; onDone: (msg: st
   };
 
   return (
-    <div className="rounded-md border bg-slate-50 p-3 space-y-2">
+    <div className="mt-4 rounded-xl bg-amber-50/60 p-4 ring-1 ring-amber-200 space-y-3 dark:bg-amber-500/5 dark:ring-amber-500/30">
       <div className="flex gap-1" role="radiogroup" aria-label="Rating">
         {[1, 2, 3, 4, 5].map((n) => (
           <button
@@ -55,9 +58,9 @@ function ReviewForm({ bookingId, onDone }: { bookingId: string; onDone: (msg: st
             aria-checked={rating === n}
             aria-label={`${n} star${n > 1 ? "s" : ""}`}
             onClick={() => setRating(n)}
-            className={`text-2xl leading-none ${n <= rating ? "text-amber-400" : "text-slate-300 hover:text-amber-200"}`}
+            className="transition-transform hover:scale-110"
           >
-            ★
+            <Star className={`h-7 w-7 ${n <= rating ? "fill-amber-400 text-amber-400" : "text-slate-300 dark:text-slate-600"}`} />
           </button>
         ))}
       </div>
@@ -67,16 +70,16 @@ function ReviewForm({ bookingId, onDone }: { bookingId: string; onDone: (msg: st
         maxLength={1000}
         rows={2}
         placeholder={t.flow.reviewPlaceholder}
-        className="w-full rounded-md border bg-white p-2 text-sm"
+        className="w-full rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-teal-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
       />
-      <Button size="sm" onClick={submit} disabled={!rating || saving}>
+      <RowButton onClick={submit} disabled={!rating || saving}>
         {saving ? t.common.processing : t.flow.submitReview}
-      </Button>
+      </RowButton>
     </div>
   );
 }
 
-type Notice = { kind: "info" | "success" | "error"; text: string } | null;
+type NoticeState = { kind: "info" | "success" | "error"; text: string } | null;
 
 function DashboardContent() {
   const { t } = useLanguage();
@@ -85,7 +88,7 @@ function DashboardContent() {
   const [totalSpent, setTotalSpent] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<Notice>(null);
+  const [notice, setNotice] = useState<NoticeState>(null);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const verifiedSession = useRef<string | null>(null);
   const router = useRouter();
@@ -185,13 +188,7 @@ function DashboardContent() {
     }
   };
 
-  if (loading || !user) {
-    return (
-      <div className="p-8 space-y-8 flex-1 bg-slate-50 flex items-center justify-center">
-        <p className="text-muted-foreground animate-pulse">{t.common.loading}</p>
-      </div>
-    );
-  }
+  if (loading || !user) return <DashboardLoading label={t.common.loading} />;
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -202,114 +199,101 @@ function DashboardContent() {
   };
   const upcomingBookings = bookings.filter(isUpcoming);
   const pastBookings = bookings.filter((b) => !isUpcoming(b));
+  const toPay = bookings.filter((b) => b.status === "Accepted");
 
-  const getInitials = (name: string) =>
-    name.split(" ").map((n) => n[0]).join("").substring(0, 2).toUpperCase();
-
-  const noticeStyles = {
-    info: "bg-blue-50 border-blue-200 text-blue-800",
-    success: "bg-green-50 border-green-200 text-green-800",
-    error: "bg-red-50 border-red-200 text-red-800",
-  };
+  const suggestions = [
+    { emoji: "⚡", name: "Electrical Inspection", text: "Keep your home safe.", tone: "amber" as const },
+    { emoji: "🌿", name: "Lawn Mowing", text: "Top rated professionals.", tone: "emerald" as const },
+    { emoji: "🧹", name: "Deep Cleaning", text: "Sparkling home, zero effort.", tone: "sky" as const },
+  ];
 
   return (
-    <div className="p-8 space-y-8 flex-1 bg-slate-50">
-      <div className="flex items-center space-x-4">
-        <Avatar className="h-16 w-16">
-          <AvatarFallback className="bg-primary text-primary-foreground text-xl">
-            {getInitials(user.name)}
-          </AvatarFallback>
-        </Avatar>
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">{t.customerDash.welcome}, {user.name.split(" ")[0]}!</h1>
-          <p className="text-muted-foreground">{t.customerDash.subtitle}</p>
-        </div>
+    <DashboardShell>
+      <HeroBanner
+        initials={initialsOf(user.name)}
+        eyebrow={t.flow.myBookings}
+        title={`${t.customerDash.welcome}, ${user.name.split(" ")[0]}!`}
+        subtitle={t.customerDash.subtitle}
+        actions={
+          <BannerButton onClick={() => router.push("/services")}>
+            <Search className="h-4 w-4" /> {t.common.bookNow}
+          </BannerButton>
+        }
+      />
+
+      {notice && <Notice kind={notice.kind} text={notice.text} onClose={() => setNotice(null)} />}
+
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <StatCard icon={CalendarClock} tone="teal" label={t.customerDash.upcoming} value={upcomingBookings.length} />
+        <StatCard icon={CreditCard} tone="amber" label={t.flow.status.Accepted} value={toPay.length} />
+        <StatCard icon={CheckCircle2} tone="emerald" label={t.customerDash.past} value={pastBookings.length} />
+        <StatCard icon={Wallet} tone="violet" label={t.flow.totalSpent} value={`$${totalSpent.toFixed(2)}`} />
       </div>
 
-      {notice && (
-        <div className={`rounded-lg border p-4 text-sm flex justify-between items-start gap-4 ${noticeStyles[notice.kind]}`}>
-          <span>{notice.text}</span>
-          <button type="button" className="opacity-60 hover:opacity-100" onClick={() => setNotice(null)} aria-label="Dismiss">✕</button>
-        </div>
-      )}
-
-      <Separator />
-
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">{t.customerDash.upcoming}</CardTitle></CardHeader>
-          <CardContent><div className="text-2xl font-bold">{upcomingBookings.length}</div></CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">{t.customerDash.past}</CardTitle></CardHeader>
-          <CardContent><div className="text-2xl font-bold">{pastBookings.length}</div></CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">{t.flow.totalSpent}</CardTitle></CardHeader>
-          <CardContent><div className="text-2xl font-bold">${totalSpent.toFixed(2)}</div></CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>{t.flow.myBookings}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {bookings.length === 0 ? (
-              <div className="text-center py-6 space-y-3">
-                <p className="text-sm text-muted-foreground">{t.customerDash.noBookings}</p>
-                <Link href="/services"><Button size="sm">{t.common.bookNow}</Button></Link>
-              </div>
-            ) : (
-              bookings.map((booking, i) => (
-                <div key={booking._id} className="space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
-                    <div className="space-y-1">
-                      <p className="text-sm font-medium">
-                        {booking.service?.image ? `${booking.service.image} ` : ""}
-                        {booking.service?.name || "Home Service"}
-                        <span className="text-muted-foreground font-normal ml-1">
-                          {t.customerDash.with} {booking.provider?.businessName || "Provider"}
-                        </span>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Panel icon={ClipboardList} title={t.flow.myBookings} className="lg:col-span-2" bodyClassName="p-0">
+          {bookings.length === 0 ? (
+            <EmptyState
+              icon={CalendarDays}
+              title={t.customerDash.noBookings}
+              action={
+                <RowButton onClick={() => router.push("/services")}>
+                  <Search className="h-4 w-4" /> {t.common.bookNow}
+                </RowButton>
+              }
+            />
+          ) : (
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+              {bookings.map((booking) => (
+                <li key={booking._id} className="p-5 transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+                    <Tile>{booking.service?.image || "🛠️"}</Tile>
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-semibold text-slate-900 dark:text-white">{booking.service?.name || "Home Service"}</h3>
+                        <StatusPill status={booking.status} label={t.flow.status[booking.status]} />
+                      </div>
+                      <p className="text-sm text-slate-600 dark:text-slate-300">
+                        {t.customerDash.with} <span className="font-medium">{booking.provider?.businessName || "Provider"}</span>
                       </p>
-                      <p className="text-xs text-muted-foreground">
-                        {new Date(booking.date).toLocaleDateString()} · {booking.time} · ${booking.price}
-                      </p>
-                      <Badge variant="outline" className={STATUS_STYLES[booking.status]}>
-                        {t.flow.status[booking.status] || booking.status}
-                      </Badge>
+                      <div className="flex flex-wrap gap-x-4 gap-y-1">
+                        <Meta icon={CalendarDays}>{new Date(booking.date).toLocaleDateString()}</Meta>
+                        <Meta icon={Clock}>{booking.time}</Meta>
+                        {booking.address && <Meta icon={MapPin}>{booking.address}</Meta>}
+                      </div>
                     </div>
-                    <div className="flex gap-2 shrink-0">
-                      {booking.status === "Accepted" && (
-                        <Button size="sm" onClick={() => handlePayment(booking._id)} disabled={busyId !== null}>
-                          {busyId === booking._id ? t.common.processing : `${t.common.payNow} $${booking.price}`}
-                        </Button>
-                      )}
-                      {["Pending", "Accepted"].includes(booking.status) && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="text-red-600 border-red-200 hover:bg-red-50"
-                          onClick={() => handleCancel(booking._id)}
-                          disabled={busyId !== null}
-                        >
-                          {t.flow.cancelBooking}
-                        </Button>
-                      )}
-                      {booking.status === "Completed" && !booking.reviewed && reviewingId !== booking._id && (
-                        <Button size="sm" variant="outline" onClick={() => setReviewingId(booking._id)}>
-                          ★ {t.flow.leaveReview}
-                        </Button>
-                      )}
-                      {booking.status === "Completed" && booking.reviewed && (
-                        <span className="text-xs text-muted-foreground self-center">✓ {t.flow.reviewed}</span>
-                      )}
-                      {REALTIME_ENABLED && ["Accepted", "Paid", "On the Way", "In Progress"].includes(booking.status) && (
-                        <Link href={`/chat?bookingId=${booking._id}`}>
-                          <Button size="sm" variant="ghost">💬 {t.flow.chat}</Button>
-                        </Link>
-                      )}
+                    <div className="flex flex-row items-center gap-3 sm:flex-col sm:items-end">
+                      <p className="text-xl font-extrabold text-slate-900 dark:text-white">${booking.price}</p>
+                      <div className="flex flex-wrap gap-2 sm:justify-end">
+                        {booking.status === "Accepted" && (
+                          <RowButton onClick={() => handlePayment(booking._id)} disabled={busyId !== null}>
+                            <CreditCard className="h-4 w-4" />
+                            {busyId === booking._id ? t.common.processing : t.common.payNow}
+                          </RowButton>
+                        )}
+                        {["Pending", "Accepted"].includes(booking.status) && (
+                          <RowButton variant="danger" onClick={() => handleCancel(booking._id)} disabled={busyId !== null}>
+                            {t.flow.cancelBooking}
+                          </RowButton>
+                        )}
+                        {booking.status === "Completed" && !booking.reviewed && reviewingId !== booking._id && (
+                          <RowButton variant="outline" onClick={() => setReviewingId(booking._id)}>
+                            <Star className="h-4 w-4 text-amber-500" /> {t.flow.leaveReview}
+                          </RowButton>
+                        )}
+                        {booking.status === "Completed" && booking.reviewed && (
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                            <CheckCircle2 className="h-3.5 w-3.5" /> {t.flow.reviewed}
+                          </span>
+                        )}
+                        {REALTIME_ENABLED && ["Accepted", "Paid", "On the Way", "In Progress"].includes(booking.status) && (
+                          <Link href={`/chat?bookingId=${booking._id}`}>
+                            <RowButton variant="ghost">
+                              <MessageCircle className="h-4 w-4" /> {t.flow.chat}
+                            </RowButton>
+                          </Link>
+                        )}
+                      </div>
                     </div>
                   </div>
                   {reviewingId === booking._id && (
@@ -324,46 +308,38 @@ function DashboardContent() {
                       }}
                     />
                   )}
-                  {i < bookings.length - 1 && <Separator />}
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>{t.customerDash.recommended}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <Link href="/services" className="flex items-center space-x-4 hover:opacity-80">
-              <Avatar>
-                <AvatarFallback className="bg-blue-100 text-blue-600">⚡</AvatarFallback>
-              </Avatar>
-              <div>
-                <p className="text-sm font-medium">Electrical Inspection</p>
-                <p className="text-xs text-muted-foreground">Keep your home safe.</p>
-              </div>
-            </Link>
-            <Link href="/services" className="flex items-center space-x-4 hover:opacity-80">
-              <Avatar>
-                <AvatarFallback className="bg-emerald-100 text-emerald-600">🌿</AvatarFallback>
-              </Avatar>
-              <div>
-                <p className="text-sm font-medium">Lawn Mowing</p>
-                <p className="text-xs text-muted-foreground">Top rated professionals.</p>
-              </div>
-            </Link>
-          </CardContent>
-        </Card>
+        <Panel icon={Sparkles} tone="amber" title={t.customerDash.recommended}>
+          <div className="space-y-3">
+            {suggestions.map((sug) => (
+              <Link
+                key={sug.name}
+                href="/services"
+                className="group flex items-center gap-4 rounded-xl p-3 ring-1 ring-slate-100 transition-all hover:bg-teal-50/60 hover:ring-teal-200 dark:ring-slate-800 dark:hover:bg-teal-500/10 dark:hover:ring-teal-500/30"
+              >
+                <Tile tone={sug.tone}>{sug.emoji}</Tile>
+                <div className="flex-1">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">{sug.name}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{sug.text}</p>
+                </div>
+                <span className="text-teal-600 transition-transform group-hover:translate-x-1 dark:text-teal-300">→</span>
+              </Link>
+            ))}
+          </div>
+        </Panel>
       </div>
-    </div>
+    </DashboardShell>
   );
 }
 
 export default function CustomerDashboard() {
   return (
-    <Suspense fallback={<div className="p-8">Loading dashboard...</div>}>
+    <Suspense fallback={<DashboardLoading label="Loading dashboard..." />}>
       <DashboardContent />
     </Suspense>
   );
