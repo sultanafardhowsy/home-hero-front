@@ -8,6 +8,7 @@ import {
   MessageCircle, Search, Sparkles, Star, Wallet,
 } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
+import { useMoney } from "@/lib/money";
 import { REALTIME_ENABLED, ApiError, apiFetch, getStoredUser, StoredUser, BookingStatus } from "@/lib/api";
 import {
   BannerButton, DashboardLoading, DashboardShell, EmptyState, HeroBanner, Meta, Notice, Panel,
@@ -83,6 +84,7 @@ type NoticeState = { kind: "info" | "success" | "error"; text: string } | null;
 
 function DashboardContent() {
   const { t } = useLanguage();
+  const { money, usd, isTaka } = useMoney();
   const [user, setUser] = useState<StoredUser | null>(null);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [totalSpent, setTotalSpent] = useState(0);
@@ -227,7 +229,7 @@ function DashboardContent() {
         <StatCard icon={CalendarClock} tone="teal" label={t.customerDash.upcoming} value={upcomingBookings.length} />
         <StatCard icon={CreditCard} tone="amber" label={t.flow.status.Accepted} value={toPay.length} />
         <StatCard icon={CheckCircle2} tone="emerald" label={t.customerDash.past} value={pastBookings.length} />
-        <StatCard icon={Wallet} tone="violet" label={t.flow.totalSpent} value={`$${totalSpent.toFixed(2)}`} />
+        <StatCard icon={Wallet} tone="violet" label={t.flow.totalSpent} value={money(totalSpent)} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -263,7 +265,10 @@ function DashboardContent() {
                       </div>
                     </div>
                     <div className="flex flex-row items-center gap-3 sm:flex-col sm:items-end">
-                      <p className="text-xl font-extrabold text-slate-900 dark:text-white">${booking.price}</p>
+                      <div className="text-right">
+                        <p className="text-xl font-extrabold text-slate-900 dark:text-white">{money(booking.price)}</p>
+                        {isTaka && <p className="text-[11px] text-slate-400">{usd(booking.price)}</p>}
+                      </div>
                       <div className="flex flex-wrap gap-2 sm:justify-end">
                         {booking.status === "Accepted" && (
                           <RowButton onClick={() => handlePayment(booking._id)} disabled={busyId !== null}>

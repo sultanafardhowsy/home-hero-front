@@ -6,6 +6,7 @@ import {
   Wallet, XCircle, ClipboardList, ShieldCheck,
 } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
+import { useMoney } from "@/lib/money";
 import { ApiError, apiFetch, BookingStatus } from "@/lib/api";
 import AdminTools from "@/components/AdminTools";
 import {
@@ -35,8 +36,6 @@ interface AdminStats {
   }[];
 }
 
-const money = (n: number) =>
-  `$${(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** Horizontal stacked bar with a legend; segments are sized by share of the total. */
 function SplitBar({ parts }: { parts: { label: string; value: number; color: string; display: string }[] }) {
@@ -71,6 +70,8 @@ function SplitBar({ parts }: { parts: { label: string; value: number; color: str
 
 export default function AdminDashboard() {
   const { t } = useLanguage();
+  const { money: fmt } = useMoney();
+  const money = (n: number) => fmt(n, { cents: true });
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

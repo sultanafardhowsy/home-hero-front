@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/components/language-provider";
+import { useMoney } from "@/lib/money";
 import { ApiError, apiFetch, getStoredUser, StoredUser } from "@/lib/api";
 
 interface Service {
@@ -40,6 +41,7 @@ const todayString = () => {
 
 export default function ServicesPage() {
   const { t } = useLanguage();
+  const { money } = useMoney();
   const [user, setUser] = useState<StoredUser | null>(null);
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
@@ -295,7 +297,7 @@ export default function ServicesPage() {
                           {p.serviceArea && <p className="text-xs text-slate-500">📍 {p.serviceArea}</p>}
                         </div>
                         <div className="font-bold text-slate-900 whitespace-nowrap">
-                          ${p.pricing}{t.flow.perHour}
+                          {money(p.pricing)}{t.flow.perHour}
                         </div>
                       </button>
                     ))}

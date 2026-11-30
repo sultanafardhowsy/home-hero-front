@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { DollarSign, HardHat, Wrench, Package } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
+import { useMoney } from "@/lib/money";
 import { aiErrorMessage, apiFetch } from "@/lib/api";
 
 interface EstimateData {
@@ -20,6 +21,7 @@ interface EstimateData {
 
 export default function AIEstimatorPage() {
   const { t } = useLanguage();
+  const { money, moneyText, isTaka } = useMoney();
   const [description, setDescription] = useState("");
   const [estimateData, setEstimateData] = useState<EstimateData | null>(null);
   const [rawEstimate, setRawEstimate] = useState<string | null>(null);
@@ -105,10 +107,10 @@ export default function AIEstimatorPage() {
                   {estimateData.estimated_cost_range && (
                     <div className="text-right">
                       <div className="text-2xl font-bold text-blue-700">
-                        ${estimateData.estimated_cost_range.low_end} - ${estimateData.estimated_cost_range.high_end}
+                        {money(estimateData.estimated_cost_range.low_end)} - {money(estimateData.estimated_cost_range.high_end)}
                       </div>
                       <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        {estimateData.estimated_cost_range.currency || "USD"}
+                        {isTaka ? "BDT" : estimateData.estimated_cost_range.currency || "USD"}
                       </div>
                     </div>
                   )}
@@ -140,7 +142,7 @@ export default function AIEstimatorPage() {
                         {estimateData.cost_breakdown.map((item, idx) => (
                           <li key={idx} className="flex justify-between items-start text-sm">
                             <span className="text-slate-700 pr-4">{item.item}</span>
-                            <span className="font-semibold text-slate-900 whitespace-nowrap">{item.estimated_cost}</span>
+                            <span className="font-semibold text-slate-900 whitespace-nowrap">{moneyText(item.estimated_cost)}</span>
                           </li>
                         ))}
                       </ul>

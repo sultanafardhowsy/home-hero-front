@@ -5,14 +5,17 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLanguage } from "@/components/language-provider";
+import { useMoney } from "@/lib/money";
 import { ApiError, apiFetch, getStoredUser, StoredUser } from "@/lib/api";
 
 // Display price only. The amount actually charged is the Stripe Price set on the
 // server (STRIPE_PRO_PRICE_ID), so keep this in sync with your Stripe dashboard.
-const PRO_PRICE_LABEL = process.env.NEXT_PUBLIC_PRO_PRICE_LABEL || "$9.99";
+const PRO_PRICE_USD =
+  Number(String(process.env.NEXT_PUBLIC_PRO_PRICE_LABEL || "9.99").replace(/[^0-9.]/g, "")) || 9.99;
 
 function PricingContent() {
   const { t } = useLanguage();
+  const { money, usd, isTaka } = useMoney();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [user, setUser] = useState<StoredUser | null>(null);
@@ -50,8 +53,8 @@ function PricingContent() {
   };
 
   const plans = [
-    { key: "free" as const, price: "$0", highlight: false },
-    { key: "pro" as const, price: PRO_PRICE_LABEL, highlight: true },
+    { key: "free" as const, usdPrice: 0, highlight: false },
+    { key: "pro" as const, usdPrice: PRO_PRICE_USD, highlight: true },
   ];
 
   return (
@@ -82,8 +85,11 @@ function PricingContent() {
                   <CardTitle className="text-2xl">{planData.name}</CardTitle>
                   <CardDescription>{planData.description}</CardDescription>
                   <div className="mt-4 text-3xl font-bold">
-                    {p.price}
+                    {money(p.usdPrice, { cents: p.usdPrice % 1 !== 0 })}
                     <span className="text-base font-normal text-slate-500">{t.pricing.perMonth}</span>
+                    {isTaka && p.usdPrice > 0 && (
+                      <span className="block text-xs font-normal text-slate-400">{usd(p.usdPrice)}{t.pricing.perMonth}</span>
+                    )}
                   </div>
                 </CardHeader>
                 <CardContent className="flex-1">

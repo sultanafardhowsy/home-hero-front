@@ -99,7 +99,8 @@ export function BannerButton({
   variant?: "primary" | "secondary" | "gold";
 }) {
   const styles = {
-    primary: "bg-white text-teal-800 hover:bg-teal-50 shadow-md",
+    // Light mint, like the homepage's teal-50 tiles and language pill.
+    primary: "bg-teal-50 text-teal-800 ring-1 ring-teal-200 hover:bg-white shadow-md",
     secondary: "bg-white/10 text-white ring-1 ring-white/30 hover:bg-white/20",
     gold: "bg-amber-400 text-amber-950 hover:bg-amber-300 shadow-md",
   };
@@ -299,9 +300,17 @@ export function RowButton({
   type?: "button" | "submit";
 }) {
   const styles = {
-    primary: "bg-teal-600 text-white hover:bg-teal-700 shadow-sm",
-    success: "bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm",
-    outline: "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700 dark:hover:bg-slate-700",
+    // Homepage style: light mint with teal text, filling solid teal on hover
+    // (same behaviour as the homepage's service icon tiles).
+    primary:
+      "bg-teal-50 text-teal-700 ring-1 ring-teal-200 hover:bg-teal-600 hover:text-white hover:ring-teal-600 " +
+      "dark:bg-teal-500/15 dark:text-teal-300 dark:ring-teal-500/30 dark:hover:bg-teal-500 dark:hover:text-white",
+    success:
+      "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-600 hover:text-white hover:ring-emerald-600 " +
+      "dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30 dark:hover:bg-emerald-500 dark:hover:text-white",
+    outline:
+      "bg-white text-teal-700 ring-1 ring-teal-100 hover:bg-teal-50 hover:ring-teal-200 " +
+      "dark:bg-slate-800 dark:text-teal-300 dark:ring-slate-700 dark:hover:bg-teal-500/10",
     danger: "bg-white text-rose-600 ring-1 ring-rose-200 hover:bg-rose-50 dark:bg-transparent dark:text-rose-300 dark:ring-rose-500/40 dark:hover:bg-rose-500/10",
     ghost: "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800",
   };

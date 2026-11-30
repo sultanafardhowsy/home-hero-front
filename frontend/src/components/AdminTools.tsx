@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { BadgeCheck, Banknote, Crown, Search, UserCog, Users } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
+import { useMoney } from "@/lib/money";
 import { EmptyState, Notice, Panel, RowButton, initialsOf } from "@/components/dashboard/ui";
 import { ApiError, apiFetch } from "@/lib/api";
 
@@ -35,6 +36,7 @@ interface PendingPayout {
 /** Admin panels: user moderation (suspend / verify) and manual provider payouts. */
 export default function AdminTools() {
   const { t } = useLanguage();
+  const { money } = useMoney();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [query, setQuery] = useState("");
   const [role, setRole] = useState("");
@@ -192,7 +194,7 @@ export default function AdminTools() {
         title={t.flow.pendingPayouts}
         action={
           payouts.total > 0 ? (
-            <span className="rounded-full bg-amber-500 px-2.5 py-0.5 text-xs font-bold text-white">${payouts.total.toFixed(2)}</span>
+            <span className="rounded-full bg-amber-500 px-2.5 py-0.5 text-xs font-bold text-white">{money(payouts.total, { cents: true })}</span>
           ) : undefined
         }
         bodyClassName="p-0"
@@ -210,7 +212,7 @@ export default function AdminTools() {
                   </div>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1.5">
-                  <span className="text-base font-extrabold text-slate-900 dark:text-white">${p.providerAmount.toFixed(2)}</span>
+                  <span className="text-base font-extrabold text-slate-900 dark:text-white">{money(p.providerAmount, { cents: true })}</span>
                   <RowButton variant="success" disabled={busy !== null} onClick={() => markPaid(p)}>
                     {t.flow.markPaid}
                   </RowButton>

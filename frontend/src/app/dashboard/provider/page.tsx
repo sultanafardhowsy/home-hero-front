@@ -8,6 +8,7 @@ import {
   MessageCircle, Navigation, Pencil, Play, Settings2, Star, Wallet, X,
 } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
+import { useMoney } from "@/lib/money";
 import { REALTIME_ENABLED, ApiError, apiFetch, getStoredUser, StoredUser, BookingStatus } from "@/lib/api";
 import {
   BannerBadge, BannerButton, DashboardLoading, DashboardShell, EmptyState, HeroBanner, Meta, Notice, Panel,
@@ -70,6 +71,7 @@ type NoticeState = { kind: "info" | "success" | "error"; text: string } | null;
 
 function ProviderDashboardContent() {
   const { t } = useLanguage();
+  const { money, isTaka } = useMoney();
   const [user, setUser] = useState<StoredUser | null>(null);
   const [profile, setProfile] = useState<ProviderProfile | null>(null);
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -335,7 +337,7 @@ function ProviderDashboardContent() {
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold text-slate-900 dark:text-white">{booking.service?.name || "Home Service"}</h3>
-            <span className="text-lg font-extrabold text-slate-900 dark:text-white">${booking.price || 0}</span>
+            <span className="text-lg font-extrabold text-slate-900 dark:text-white">{money(booking.price || 0)}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-sm text-slate-600 dark:text-slate-300">{booking.customer?.name || "Customer"}</p>
@@ -352,7 +354,7 @@ function ProviderDashboardContent() {
             </p>
           )}
           {booking.providerEarnings != null && (
-            <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">+${booking.providerEarnings} {t.flow.afterFee}</p>
+            <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">+{money(booking.providerEarnings)} {t.flow.afterFee}</p>
           )}
           {actions && <div className="flex flex-wrap items-center gap-2 pt-2">{actions}</div>}
         </div>
@@ -419,6 +421,7 @@ function ProviderDashboardContent() {
               <label className="space-y-1.5">
                 <span className={labelCls}>Hourly Rate (USD) *</span>
                 <input className={inputCls} type="number" min={0} placeholder="75" value={pricing} onChange={(e) => setPricing(e.target.value)} />
+                {isTaka && Number(pricing) > 0 && <span className="text-xs text-slate-500 dark:text-slate-400">≈ {money(Number(pricing))}</span>}
               </label>
               <label className="space-y-1.5">
                 <span className={labelCls}>Years of Experience</span>
@@ -494,11 +497,11 @@ function ProviderDashboardContent() {
           icon={Wallet}
           tone="teal"
           label={t.providerDash.totalEarnings}
-          value={`$${earned.toFixed(2)}`}
+          value={money(earned)}
           hint={
             pendingPayout > 0 ? (
               <span className="font-medium text-amber-600 dark:text-amber-400">
-                ${pendingPayout.toFixed(2)} {t.flow.pendingPayout}
+                {money(pendingPayout)} {t.flow.pendingPayout}
               </span>
             ) : (
               t.flow.afterFee
