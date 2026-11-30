@@ -18,6 +18,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/language-provider";
 import NotificationBell from "@/components/NotificationBell";
+import LanguageMenu from "@/components/LanguageMenu";
 
 export default function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -26,7 +27,7 @@ export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
   const { theme, setTheme } = useTheme();
-  const { language, setLanguage, t } = useLanguage();
+  const { t } = useLanguage();
 
   // Avoid hydration mismatch
   useEffect(() => {
@@ -86,49 +87,6 @@ export default function Navbar() {
     setTheme(theme === "dark" ? "light" : "dark");
   };
 
-  const toggleLanguage = () => {
-    setLanguage(language === "en" ? "bn" : "en");
-  };
-
-  // Language toggle button component
-  const LangToggle = ({ className }: { className?: string }) => (
-    <button
-      onClick={toggleLanguage}
-      id="lang-toggle-btn"
-      title={language === "en" ? "Switch to Bangla" : "Switch to English"}
-      className={cn(
-        "flex items-center gap-0.5 px-1.5 py-1.5 rounded-md text-xs font-bold border transition-all duration-200",
-        "border-teal-200 dark:border-teal-800",
-        "bg-teal-50 dark:bg-teal-950/40",
-        "hover:bg-teal-100 dark:hover:bg-teal-900/60",
-        "hover:border-teal-400 dark:hover:border-teal-600",
-        className
-      )}
-    >
-      <span
-        className={cn(
-          "px-1.5 py-0.5 rounded transition-colors duration-200",
-          language === "en"
-            ? "bg-teal-600 text-white"
-            : "text-slate-400 dark:text-slate-500"
-        )}
-      >
-        ENG
-      </span>
-      <span className="text-slate-300 dark:text-slate-600 font-normal">/</span>
-      <span
-        className={cn(
-          "px-1.5 py-0.5 rounded transition-colors duration-200",
-          language === "bn"
-            ? "bg-teal-600 text-white"
-            : "text-slate-400 dark:text-slate-500"
-        )}
-      >
-        বাং
-      </span>
-    </button>
-  );
-
   return (
     <nav className="bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -164,7 +122,7 @@ export default function Navbar() {
           {/* Desktop Auth + Toggles */}
           <div className="hidden md:flex items-center gap-2">
             {/* Language Toggle */}
-            {mounted && <LangToggle />}
+            {mounted && <LanguageMenu />}
 
             {/* Theme Toggle */}
             {mounted && (
@@ -232,7 +190,7 @@ export default function Navbar() {
           {/* Mobile menu button + Toggles */}
           <div className="md:hidden flex items-center gap-1">
             {mounted && user && <NotificationBell key={user.name} media="(max-width: 767px)" />}
-            {mounted && <LangToggle />}
+            {mounted && <LanguageMenu compact />}
 
             {mounted && (
               <Button

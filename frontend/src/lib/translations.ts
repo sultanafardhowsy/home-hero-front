@@ -11,6 +11,7 @@ export const translations = {
       login: "Log in",
       signup: "Sign up",
       logout: "Logout",
+      language: "Language",
     },
     // Login
     login: {
@@ -297,6 +298,7 @@ export const translations = {
       login: "লগইন",
       signup: "নিবন্ধন",
       logout: "লগআউট",
+      language: "ভাষা",
     },
     // Login
     login: {
