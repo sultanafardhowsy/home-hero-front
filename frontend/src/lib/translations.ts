@@ -146,6 +146,9 @@ export const translations = {
       professionals: "Suggested Professionals",
       noBreakdown: "No detailed breakdown provided.",
       noMaterials: "No specific materials listed.",
+      notConfigured: "The AI assistant isn't available yet. Please try again later.",
+      busy: "Too many requests. Please wait a minute and try again.",
+      failed: "The AI couldn't answer right now. Please try again shortly.",
     },
     // Chat
     chat: {
@@ -429,6 +432,9 @@ export const translations = {
       professionals: "প্রস্তাবিত পেশাদার",
       noBreakdown: "বিস্তারিত বিবরণ দেওয়া হয়নি।",
       noMaterials: "নির্দিষ্ট সামগ্রী তালিকাভুক্ত নেই।",
+      notConfigured: "এআই সহকারী এখনো চালু হয়নি। পরে আবার চেষ্টা করুন।",
+      busy: "অনেক বেশি অনুরোধ। এক মিনিট অপেক্ষা করে আবার চেষ্টা করুন।",
+      failed: "এআই এই মুহূর্তে উত্তর দিতে পারছে না। একটু পরে আবার চেষ্টা করুন।",
     },
     // Chat
     chat: {

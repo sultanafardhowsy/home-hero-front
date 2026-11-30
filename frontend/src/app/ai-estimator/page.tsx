@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { DollarSign, HardHat, Wrench, Package } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
-import { API_BASE } from "@/lib/api";
+import { aiErrorMessage, apiFetch } from "@/lib/api";
 
 interface EstimateData {
   service?: string;
@@ -33,18 +33,11 @@ export default function AIEstimatorPage() {
     setRawEstimate(null);
 
     try {
-      const apiBase = API_BASE;
-      const response = await fetch(`${apiBase}/api/ai/estimate`, {
+      const data = await apiFetch<{ estimate: string }>("/api/ai/estimate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ description }),
+        body: { description },
+        auth: false,
       });
-      const data = await response.json();
-
-      if (!response.ok) {
-        setRawEstimate(`Error from server: ${data.error || response.statusText}`);
-        return;
-      }
 
       let estimateText = data.estimate;
       try {
@@ -57,8 +50,7 @@ export default function AIEstimatorPage() {
         setRawEstimate(data.estimate);
       }
     } catch (error) {
-      console.error(error);
-      setRawEstimate("Failed to connect to the server. Please ensure the backend is running.");
+      setRawEstimate(aiErrorMessage(error, t.aiEstimator));
     } finally {
       setLoading(false);
     }

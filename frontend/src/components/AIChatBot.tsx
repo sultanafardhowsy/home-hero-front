@@ -4,9 +4,11 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
-import { apiUrl } from "@/lib/api";
+import { aiErrorMessage, apiFetch } from "@/lib/api";
+import { useLanguage } from "@/components/language-provider";
 
 export default function AIChatBot() {
+  const { t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<{role: 'user' | 'ai', content: string}[]>([
     { role: 'ai', content: 'Hi! I am the HomeHero Assistant. How can I help you today?' }
@@ -24,16 +26,14 @@ export default function AIChatBot() {
     setLoading(true);
 
     try {
-      const response = await fetch(apiUrl("/api/ai/chat"), {
+      const data = await apiFetch<{ reply: string }>("/api/ai/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: userMessage }),
+        body: { message: userMessage },
+        auth: false,
       });
-      const data = await response.json();
-      setMessages(prev => [...prev, { role: 'ai', content: data.reply }]);
+      setMessages(prev => [...prev, { role: 'ai', content: data.reply || t.aiEstimator.failed }]);
     } catch (error) {
-      console.error(error);
-      setMessages(prev => [...prev, { role: 'ai', content: 'Sorry, I encountered an error.' }]);
+      setMessages(prev => [...prev, { role: 'ai', content: aiErrorMessage(error, t.aiEstimator) }]);
     } finally {
       setLoading(false);
     }

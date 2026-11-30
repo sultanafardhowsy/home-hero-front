@@ -89,6 +89,19 @@ export async function apiFetch<T = unknown>(
   return data as T;
 }
 
+/** Friendly, translated message for an AI request that failed. */
+export const aiErrorMessage = (
+  err: unknown,
+  t: { notConfigured: string; busy: string; failed: string }
+): string => {
+  const e = err as ApiError;
+  if (e?.code === "AI_NOT_CONFIGURED") return t.notConfigured;
+  if (e?.status === 429) return t.busy;
+  if (e?.status === 400 && e.message) return e.message;
+  if (e?.status === 0 && e.message) return e.message;
+  return t.failed;
+};
+
 /** Shared booking shape returned by /api/bookings. */
 export type BookingStatus =
   | "Pending"
