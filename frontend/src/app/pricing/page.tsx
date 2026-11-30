@@ -2,74 +2,89 @@
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useLanguage } from "@/components/language-provider";
-import { apiUrl } from "@/lib/api";
+import { ApiError, apiFetch, getStoredUser, StoredUser } from "@/lib/api";
 
-export default function PricingPage() {
+// Display price only. The amount actually charged is the Stripe Price set on the
+// server (STRIPE_PRO_PRICE_ID), so keep this in sync with your Stripe dashboard.
+const PRO_PRICE_LABEL = process.env.NEXT_PUBLIC_PRO_PRICE_LABEL || "$9.99";
+
+function PricingContent() {
   const { t } = useLanguage();
-  const [loadingId, setLoadingId] = useState<string | null>(null);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [user, setUser] = useState<StoredUser | null>(null);
+  const [plan, setPlan] = useState<"free" | "pro" | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  // Plans are derived from translations so they switch with language
-  const PLANS = [
-    {
-      id: "price_free_dummy",
-      key: "basic" as const,
-      price: "$0/month",
-      highlight: false,
-    },
-    {
-      id: "price_premium_dummy",
-      key: "premium" as const,
-      price: "$29/month",
-      highlight: true,
-    },
-    {
-      id: "price_featured_dummy",
-      key: "featured" as const,
-      price: "$99/month",
-      highlight: false,
-    },
-  ];
+  useEffect(() => {
+    const stored = getStoredUser();
+    setUser(stored);
+    if (stored?.role === "provider") {
+      apiFetch<{ plan: "free" | "pro" }>("/api/providers/me")
+        .then((p) => setPlan(p.plan))
+        .catch(() => setPlan("free"));
+    }
+  }, []);
 
-  const handleSubscribe = async (priceId: string) => {
-    if (priceId === "price_free_dummy") return;
-    setLoadingId(priceId);
+  const isProvider = user?.role === "provider";
+  const canceled = searchParams.get("canceled");
+
+  const handleUpgrade = async () => {
+    if (!user) { router.push("/register"); return; }
+    if (!isProvider) { setError(t.pricing.providersOnly); return; }
+    setLoading(true);
+    setError(null);
     try {
-      const response = await fetch(apiUrl("/api/payments/create-checkout-session"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ priceId, providerId: "dummy_provider_id" }),
-      });
-      const data = await response.json();
-      if (data.url) window.location.href = data.url;
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setLoadingId(null);
+      const path = plan === "pro" ? "/api/payments/billing-portal" : "/api/payments/create-checkout-session";
+      const data = await apiFetch<{ url: string }>(path, { method: "POST" });
+      window.location.assign(data.url);
+    } catch (e) {
+      const err = e as ApiError;
+      setError(err.message);
+      setLoading(false);
     }
   };
 
+  const plans = [
+    { key: "free" as const, price: "$0", highlight: false },
+    { key: "pro" as const, price: PRO_PRICE_LABEL, highlight: true },
+  ];
+
   return (
     <div className="min-h-screen bg-slate-50 p-8 flex flex-col items-center">
-      <div className="max-w-6xl w-full space-y-12">
+      <div className="max-w-4xl w-full space-y-10">
         <div className="text-center">
           <h1 className="text-4xl font-extrabold tracking-tight text-slate-900">{t.pricing.title}</h1>
           <p className="mt-4 text-xl text-slate-600">{t.pricing.subtitle}</p>
+          <p className="mt-2 text-sm text-slate-500">{t.pricing.customersFree} {t.pricing.commissionNote}</p>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-8">
-          {PLANS.map((plan) => {
-            const planData = t.pricing.plans[plan.key];
+        {(error || canceled) && (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 text-center">
+            {error || t.flow.paymentCanceled}
+          </div>
+        )}
+
+        <div className="grid md:grid-cols-2 gap-8">
+          {plans.map((p) => {
+            const planData = t.pricing.plans[p.key];
+            const isCurrent = isProvider && plan === p.key;
             return (
               <Card
-                key={plan.id}
-                className={`flex flex-col ${plan.highlight ? "border-blue-600 border-2 shadow-lg scale-105" : ""}`}
+                key={p.key}
+                className={`flex flex-col ${p.highlight ? "border-amber-500 border-2 shadow-lg" : ""}`}
               >
                 <CardHeader>
                   <CardTitle className="text-2xl">{planData.name}</CardTitle>
                   <CardDescription>{planData.description}</CardDescription>
-                  <div className="mt-4 text-3xl font-bold">{plan.price}</div>
+                  <div className="mt-4 text-3xl font-bold">
+                    {p.price}
+                    <span className="text-base font-normal text-slate-500">{t.pricing.perMonth}</span>
+                  </div>
                 </CardHeader>
                 <CardContent className="flex-1">
                   <ul className="space-y-3">
@@ -81,14 +96,24 @@ export default function PricingPage() {
                   </ul>
                 </CardContent>
                 <CardFooter>
-                  <Button
-                    className="w-full"
-                    variant={plan.highlight ? "default" : "outline"}
-                    onClick={() => handleSubscribe(plan.id)}
-                    disabled={loadingId === plan.id || plan.id === "price_free_dummy"}
-                  >
-                    {loadingId === plan.id ? t.pricing.redirecting : planData.button}
-                  </Button>
+                  {p.key === "free" ? (
+                    <Button
+                      className="w-full"
+                      variant="outline"
+                      disabled={!!user}
+                      onClick={() => router.push("/register")}
+                    >
+                      {isCurrent ? t.pricing.currentPlan : planData.button}
+                    </Button>
+                  ) : (
+                    <Button
+                      className="w-full bg-amber-500 hover:bg-amber-600 text-white"
+                      onClick={handleUpgrade}
+                      disabled={loading}
+                    >
+                      {loading ? t.pricing.redirecting : isCurrent ? t.pricing.manageBilling : planData.button}
+                    </Button>
+                  )}
                 </CardFooter>
               </Card>
             );
@@ -96,5 +121,13 @@ export default function PricingPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function PricingPage() {
+  return (
+    <Suspense fallback={<div className="p-8">Loading...</div>}>
+      <PricingContent />
+    </Suspense>
   );
 }

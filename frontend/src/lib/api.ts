@@ -11,3 +11,94 @@ export const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:500
  */
 export const apiUrl = (path: string): string =>
   `${API_BASE}${path}`;
+
+export interface StoredUser {
+  _id: string;
+  name: string;
+  email: string;
+  role: "customer" | "provider" | "admin";
+  token: string;
+}
+
+/** The logged-in user saved by the login/register pages, or null. */
+export const getStoredUser = (): StoredUser | null => {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem("user");
+    return raw ? (JSON.parse(raw) as StoredUser) : null;
+  } catch {
+    localStorage.removeItem("user");
+    return null;
+  }
+};
+
+/** Error thrown by apiFetch. `code` is set for errors like UPGRADE_REQUIRED. */
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+/**
+ * fetch() for the Home Hero API: adds the JSON headers and the login token,
+ * parses the response, and throws an ApiError with the server's message on failure.
+ * Usage: const data = await apiFetch<Booking[]>("/api/bookings")
+ */
+export async function apiFetch<T = unknown>(
+  path: string,
+  options: { method?: string; body?: unknown; auth?: boolean } = {}
+): Promise<T> {
+  const { method = "GET", body, auth = true } = options;
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const token = auth ? getStoredUser()?.token : undefined;
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  let res: Response;
+  try {
+    res = await fetch(apiUrl(path), {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new ApiError("Cannot reach the server. Please make sure the backend is running.", 0);
+  }
+
+  const text = await res.text();
+  let data: { message?: string; code?: string } | null = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = null;
+  }
+
+  if (!res.ok) {
+    throw new ApiError(data?.message || res.statusText || "Request failed", res.status, data?.code);
+  }
+  return data as T;
+}
+
+/** Shared booking shape returned by /api/bookings. */
+export type BookingStatus =
+  | "Pending"
+  | "Accepted"
+  | "Paid"
+  | "On the Way"
+  | "In Progress"
+  | "Completed"
+  | "Cancelled";
+
+export const STATUS_STYLES: Record<BookingStatus, string> = {
+  Pending: "bg-amber-50 text-amber-700 border-amber-300",
+  Accepted: "bg-blue-50 text-blue-700 border-blue-300",
+  Paid: "bg-purple-50 text-purple-700 border-purple-300",
+  "On the Way": "bg-indigo-50 text-indigo-700 border-indigo-300",
+  "In Progress": "bg-violet-50 text-violet-700 border-violet-300",
+  Completed: "bg-green-50 text-green-700 border-green-300",
+  Cancelled: "bg-red-50 text-red-700 border-red-300",
+};

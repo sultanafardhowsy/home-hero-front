@@ -1,128 +1,207 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/components/language-provider";
-import { API_BASE } from "@/lib/api";
+import { ApiError, apiFetch, getStoredUser, StoredUser, BookingStatus, STATUS_STYLES } from "@/lib/api";
 
-interface User { _id: string; name: string; token: string; role: string; }
 interface Booking {
-  _id: string; date: string; time: string; status: string;
-  address: string; price: number;
-  service?: { name: string }; customer?: { name: string; email: string };
-}
-interface ProviderProfile {
-  _id: string; businessName: string; skills: string[];
-  pricing: number; experience: string; rating: number;
+  _id: string;
+  date: string;
+  time: string;
+  status: BookingStatus;
+  address: string;
+  notes?: string;
+  price: number;
+  providerEarnings?: number;
+  cancelledBy?: string;
+  service?: { name: string };
+  customer?: { name: string; email: string; phone?: string };
 }
 
-const ALL_SKILLS = [
+interface ProviderProfile {
+  _id: string;
+  businessName: string;
+  skills: string[];
+  inactiveSkills?: string[];
+  pricing: number;
+  experience?: string;
+  serviceArea?: string;
+  availability?: boolean;
+  rating: number;
+  plan: "free" | "pro";
+  serviceLimit: number | null; // null = unlimited
+}
+
+// Used if the service catalog can't be loaded.
+const FALLBACK_SKILLS = [
   "Plumbing", "Electrical", "Cleaning", "Painting",
-  "Gardening", "Assembly", "Roofing", "HVAC", "Carpentry", "Pest Control"
+  "Gardening", "Assembly", "Roofing", "HVAC", "Carpentry", "Pest Control",
 ];
 
-export default function ProviderDashboard() {
+type Notice = { kind: "info" | "success" | "error"; text: string } | null;
+
+function ProviderDashboardContent() {
   const { t } = useLanguage();
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<StoredUser | null>(null);
   const [profile, setProfile] = useState<ProviderProfile | null>(null);
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [earned, setEarned] = useState(0);
+  const [allSkills, setAllSkills] = useState<string[]>(FALLBACK_SKILLS);
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
+  const [billingLoading, setBillingLoading] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [showSetup, setShowSetup] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
   const [businessName, setBusinessName] = useState("");
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [pricing, setPricing] = useState("75");
   const [experience, setExperience] = useState("");
+  const [serviceArea, setServiceArea] = useState("");
+  const [availability, setAvailability] = useState(true);
+  const verifiedSession = useRef<string | null>(null);
   const router = useRouter();
-  const apiBase = API_BASE;
+  const searchParams = useSearchParams();
+
+  const applyProfile = (data: ProviderProfile) => {
+    setProfile(data);
+    setBusinessName(data.businessName || "");
+    setSelectedSkills(data.skills || []);
+    setPricing(String(data.pricing ?? 75));
+    setExperience(data.experience || "");
+    setServiceArea(data.serviceArea || "");
+    setAvailability(data.availability !== false);
+  };
+
+  const fetchBookings = useCallback(async () => {
+    const [list, payments] = await Promise.all([
+      apiFetch<Booking[]>("/api/bookings"),
+      apiFetch<{ totals: { earned?: number } }>("/api/payments/me"),
+    ]);
+    setBookings(Array.isArray(list) ? list : []);
+    setEarned(payments?.totals?.earned || 0);
+  }, []);
+
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [me] = await Promise.all([
+        apiFetch<ProviderProfile>("/api/providers/me"),
+        fetchBookings(),
+        apiFetch<{ category: string }[]>("/api/services", { auth: false })
+          .then((list) => {
+            const cats = [...new Set(list.map((s) => s.category))];
+            if (cats.length) setAllSkills(cats);
+          })
+          .catch(() => undefined),
+      ]);
+      applyProfile(me);
+      if (!me.skills || me.skills.length === 0) setShowSetup(true);
+    } catch (e) {
+      const err = e as ApiError;
+      if (err.status === 401) router.push("/login");
+      else setNotice({ kind: "error", text: err.message });
+    } finally {
+      setLoading(false);
+    }
+  }, [fetchBookings, router]);
 
   useEffect(() => {
-    const storedUser = localStorage.getItem("user");
-    if (!storedUser) { router.push("/login"); return; }
-    try {
-      const parsedUser = JSON.parse(storedUser);
-      if (parsedUser.role !== "provider") { router.push("/dashboard/customer"); return; }
-      setUser(parsedUser);
-      loadDashboard(parsedUser.token);
-    } catch { router.push("/login"); }
-  }, [router]);
+    const stored = getStoredUser();
+    if (!stored) { router.push("/login"); return; }
+    if (stored.role !== "provider") { router.push("/dashboard/customer"); return; }
+    setUser(stored);
+    loadDashboard();
+  }, [router, loadDashboard]);
 
-  const loadDashboard = async (token: string) => {
-    setLoading(true);
-    await Promise.all([fetchProfile(token), fetchBookings(token)]);
-    setLoading(false);
-  };
+  // Back from the Pro plan checkout: confirm the subscription with the server.
+  useEffect(() => {
+    if (!user) return;
+    const sessionId = searchParams.get("session_id");
+    if (!searchParams.get("success") || !sessionId || verifiedSession.current === sessionId) return;
+    verifiedSession.current = sessionId;
 
-  const fetchProfile = async (token: string) => {
-    try {
-      const res = await fetch(`${apiBase}/api/providers/me`, { headers: { "Authorization": `Bearer ${token}` } });
-      if (res.ok) {
-        const data = await res.json();
-        setProfile(data);
-        setBusinessName(data.businessName || "");
-        setSelectedSkills(data.skills || []);
-        setPricing(String(data.pricing || 75));
-        setExperience(data.experience || "");
-        if (!data.skills || data.skills.length === 0) setShowSetup(true);
-      }
-    } catch (error) { console.error("Failed to fetch profile:", error); }
-  };
+    setNotice({ kind: "info", text: t.flow.proConfirming });
+    apiFetch<{ plan?: string }>("/api/payments/verify-session", { method: "POST", body: { sessionId } })
+      .then((data) =>
+        setNotice(
+          data.plan === "pro"
+            ? { kind: "success", text: t.flow.proWelcome }
+            : { kind: "info", text: t.flow.paymentPending }
+        )
+      )
+      .catch((err) => setNotice({ kind: "error", text: err.message }))
+      .finally(() => {
+        loadDashboard();
+        router.replace("/dashboard/provider");
+      });
+  }, [searchParams, user, router, loadDashboard, t]);
 
-  const fetchBookings = async (token: string) => {
-    try {
-      const res = await fetch(`${apiBase}/api/bookings`, { headers: { "Authorization": `Bearer ${token}` } });
-      if (res.ok) {
-        const text = await res.text();
-        const data = text ? JSON.parse(text) : [];
-        setBookings(Array.isArray(data) ? data : []);
-      }
-    } catch (error) { console.error("Failed to fetch bookings:", error); }
-  };
+  const isPro = profile?.plan === "pro";
+  const limit = profile?.serviceLimit ?? null;
 
   const saveProfile = async () => {
-    if (!user) return;
-    if (!businessName.trim()) { alert("Please enter your business name."); return; }
-    if (selectedSkills.length === 0) { alert("Please select at least one skill."); return; }
+    if (!businessName.trim()) { setNotice({ kind: "error", text: "Please enter your business name." }); return; }
+    if (selectedSkills.length === 0) { setNotice({ kind: "error", text: "Please select at least one service." }); return; }
     setProfileLoading(true);
     try {
-      const res = await fetch(`${apiBase}/api/providers/me`, {
+      const data = await apiFetch<ProviderProfile>("/api/providers/me", {
         method: "PATCH",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${user.token}` },
-        body: JSON.stringify({ businessName, skills: selectedSkills, pricing: Number(pricing), experience })
+        body: { businessName, skills: selectedSkills, pricing: Number(pricing), experience, serviceArea, availability },
       });
-      if (res.ok) {
-        const data = await res.json();
-        setProfile(data);
-        setShowSetup(false);
-        alert("Profile updated!");
-      } else {
-        const err = await res.json();
-        alert("Failed to save: " + (err.message || "Unknown error"));
-      }
-    } catch (error) { console.error(error); alert("Failed to save profile."); }
-    finally { setProfileLoading(false); }
+      applyProfile(data);
+      setShowSetup(false);
+      setNotice({ kind: "success", text: "Profile updated!" });
+    } catch (e) {
+      const err = e as ApiError;
+      setNotice({ kind: "error", text: err.code === "UPGRADE_REQUIRED" ? t.flow.freeLimit : err.message });
+    } finally {
+      setProfileLoading(false);
+    }
   };
 
-  const updateStatus = async (bookingId: string, status: string) => {
-    if (!user) return;
+  const updateStatus = async (bookingId: string, status: BookingStatus) => {
+    setBusyId(bookingId);
     try {
-      const res = await fetch(`${apiBase}/api/bookings/${bookingId}/status`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${user.token}` },
-        body: JSON.stringify({ status })
-      });
-      if (res.ok) fetchBookings(user.token);
-    } catch (error) { console.error(error); }
+      await apiFetch(`/api/bookings/${bookingId}/status`, { method: "PATCH", body: { status } });
+      await fetchBookings();
+    } catch (e) {
+      const err = e as ApiError;
+      setNotice({ kind: "error", text: err.message });
+    } finally {
+      setBusyId(null);
+    }
   };
 
+  const openBilling = async () => {
+    setBillingLoading(true);
+    try {
+      const path = isPro ? "/api/payments/billing-portal" : "/api/payments/create-checkout-session";
+      const data = await apiFetch<{ url: string }>(path, { method: "POST" });
+      window.location.assign(data.url);
+    } catch (e) {
+      const err = e as ApiError;
+      setNotice({ kind: "error", text: err.message });
+      setBillingLoading(false);
+    }
+  };
+
+  // Free plan: choosing another service replaces the current one.
   const toggleSkill = (skill: string) => {
-    setSelectedSkills(prev => prev.includes(skill) ? prev.filter(s => s !== skill) : [...prev, skill]);
+    setSelectedSkills((prev) => {
+      if (prev.includes(skill)) return prev.filter((s) => s !== skill);
+      if (limit !== null && prev.length >= limit) {
+        return limit === 1 ? [skill] : prev;
+      }
+      return [...prev, skill];
+    });
   };
 
   if (loading || !user) {
@@ -133,24 +212,76 @@ export default function ProviderDashboard() {
     );
   }
 
-  const pendingBookings = bookings.filter(b => b.status === "Pending" || !b.status);
-  const activeBookings = bookings.filter(b => ["Accepted", "In Progress", "On the Way"].includes(b.status));
-  const completedBookings = bookings.filter(b => ["Completed", "Paid"].includes(b.status));
-  const totalEarnings = completedBookings.reduce((acc, curr) => acc + (curr.price || 0), 0);
+  const pendingBookings = bookings.filter((b) => b.status === "Pending");
+  const activeBookings = bookings.filter((b) => ["Accepted", "Paid", "On the Way", "In Progress"].includes(b.status));
+  const completedBookings = bookings.filter((b) => b.status === "Completed");
+
+  const noticeStyles = {
+    info: "bg-blue-50 border-blue-200 text-blue-800",
+    success: "bg-green-50 border-green-200 text-green-800",
+    error: "bg-red-50 border-red-200 text-red-800",
+  };
+
+  const jobActions = (b: Booking) => {
+    const busy = busyId !== null;
+    const btn = (label: string, status: BookingStatus, cls: string) => (
+      <Button key={status} size="sm" disabled={busy} onClick={() => updateStatus(b._id, status)} className={`flex-1 ${cls}`}>
+        {busyId === b._id ? t.common.processing : label}
+      </Button>
+    );
+    switch (b.status) {
+      case "Accepted":
+        return <p className="text-xs text-blue-700">⏳ {t.flow.awaitingPayment}</p>;
+      case "Paid":
+        return [
+          btn(t.flow.onMyWay, "On the Way", "bg-indigo-600 hover:bg-indigo-700 text-white"),
+          btn(t.flow.startJob, "In Progress", "bg-violet-600 hover:bg-violet-700 text-white"),
+        ];
+      case "On the Way":
+        return [btn(t.flow.startJob, "In Progress", "bg-violet-600 hover:bg-violet-700 text-white")];
+      case "In Progress":
+        return [btn(t.flow.completeJob, "Completed", "bg-teal-600 hover:bg-teal-700 text-white")];
+      default:
+        return null;
+    }
+  };
 
   return (
     <div className="p-8 space-y-8 min-h-screen bg-slate-50">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">{t.providerDash.welcome}</h1>
+          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
+            {t.providerDash.welcome}
+            <Badge className={isPro ? "bg-amber-100 text-amber-800 border-amber-200" : "bg-slate-100 text-slate-700"}>
+              {isPro ? t.flow.proPlan : t.flow.freePlan}
+            </Badge>
+          </h1>
           <p className="text-muted-foreground">
             {profile?.businessName || user.name} · {t.providerDash.subtitle}
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setShowSetup(!showSetup)}>
-          {showSetup ? "Hide Profile" : "Edit Profile"}
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            size="sm"
+            onClick={openBilling}
+            disabled={billingLoading}
+            className={isPro ? "" : "bg-amber-500 hover:bg-amber-600 text-white"}
+            variant={isPro ? "outline" : "default"}
+          >
+            {billingLoading ? t.common.processing : isPro ? t.flow.manageBilling : `⭐ ${t.flow.upgrade}`}
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setShowSetup(!showSetup)}>
+            {showSetup ? "Hide Profile" : "Edit Profile"}
+          </Button>
+        </div>
       </div>
+
+      {notice && (
+        <div className={`rounded-lg border p-4 text-sm flex justify-between items-start gap-4 ${noticeStyles[notice.kind]}`}>
+          <span>{notice.text}</span>
+          <button type="button" className="opacity-60 hover:opacity-100" onClick={() => setNotice(null)} aria-label="Dismiss">✕</button>
+        </div>
+      )}
 
       {showSetup && (
         <Card className="border-teal-200 bg-teal-50/30">
@@ -160,29 +291,40 @@ export default function ProviderDashboard() {
             </CardTitle>
             <CardDescription>
               {profile?.skills?.length === 0
-                ? "Set your business name and skills so customers can find and book you."
-                : "Update your business information and skills."}
+                ? "Set your business name and services so customers can find and book you."
+                : "Update your business information and services."}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
             <div className="grid md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="businessName">Business Name *</Label>
-                <Input id="businessName" placeholder="e.g. John's Plumbing Services" value={businessName} onChange={e => setBusinessName(e.target.value)} />
+                <Input id="businessName" placeholder="e.g. John's Plumbing Services" value={businessName} onChange={(e) => setBusinessName(e.target.value)} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="pricing">Hourly Rate (USD) *</Label>
-                <Input id="pricing" type="number" placeholder="75" value={pricing} onChange={e => setPricing(e.target.value)} />
+                <Input id="pricing" type="number" min={0} placeholder="75" value={pricing} onChange={(e) => setPricing(e.target.value)} />
               </div>
-              <div className="space-y-2 md:col-span-2">
+              <div className="space-y-2">
                 <Label htmlFor="experience">Years of Experience</Label>
-                <Input id="experience" placeholder="e.g. 5 years" value={experience} onChange={e => setExperience(e.target.value)} />
+                <Input id="experience" placeholder="e.g. 5 years" value={experience} onChange={(e) => setExperience(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="serviceArea">{t.flow.serviceArea}</Label>
+                <Input id="serviceArea" placeholder={t.flow.serviceAreaPlaceholder} value={serviceArea} onChange={(e) => setServiceArea(e.target.value)} />
               </div>
             </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={availability} onChange={(e) => setAvailability(e.target.checked)} className="h-4 w-4 accent-teal-600" />
+              {t.flow.acceptingJobs}
+            </label>
             <div className="space-y-2">
-              <Label>Skills / Service Categories * <span className="text-muted-foreground font-normal">(select all that apply)</span></Label>
+              <Label>
+                Services *{" "}
+                <span className="text-muted-foreground font-normal">{isPro ? t.flow.skillsHintPro : t.flow.skillsHintFree}</span>
+              </Label>
               <div className="flex flex-wrap gap-2">
-                {ALL_SKILLS.map(skill => (
+                {allSkills.map((skill) => (
                   <button
                     key={skill} type="button" onClick={() => toggleSkill(skill)}
                     className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
@@ -193,6 +335,19 @@ export default function ProviderDashboard() {
                   >{skill}</button>
                 ))}
               </div>
+              {!isPro && (
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-md bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">
+                  <span className="flex-1">{t.flow.freeLimit}</span>
+                  <Button size="sm" onClick={openBilling} disabled={billingLoading} className="bg-amber-500 hover:bg-amber-600 text-white">
+                    {t.flow.upgrade}
+                  </Button>
+                </div>
+              )}
+              {!!profile?.inactiveSkills?.length && (
+                <p className="text-xs text-slate-500">
+                  {t.flow.hiddenServices} {profile.inactiveSkills.join(", ")}
+                </p>
+              )}
             </div>
             <Button onClick={saveProfile} disabled={profileLoading} className="bg-teal-600 hover:bg-teal-700 text-white">
               {profileLoading ? t.common.loading : t.common.save + " Profile"}
@@ -216,8 +371,11 @@ export default function ProviderDashboard() {
           <CardContent><div className="text-2xl font-bold text-green-600">{completedBookings.length}</div></CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">{t.providerDash.totalEarnings}</CardTitle></CardHeader>
-          <CardContent><div className="text-2xl font-bold text-teal-700">${totalEarnings}</div></CardContent>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">{t.providerDash.totalEarnings}</CardTitle>
+            <CardDescription className="text-xs">{t.flow.afterFee}</CardDescription>
+          </CardHeader>
+          <CardContent><div className="text-2xl font-bold text-teal-700">${earned.toFixed(2)}</div></CardContent>
         </Card>
       </div>
 
@@ -247,15 +405,15 @@ export default function ProviderDashboard() {
                       <p className="text-sm text-slate-600">Client: {booking.customer?.name || "Customer"}</p>
                       <p className="text-sm text-slate-500">{new Date(booking.date).toLocaleDateString()} at {booking.time}</p>
                       <p className="text-sm text-slate-500">📍 {booking.address}</p>
+                      {booking.notes && <p className="text-sm text-slate-500 italic">“{booking.notes}”</p>}
                     </div>
                     <div className="text-right">
                       <div className="font-bold text-blue-700">${booking.price || 0}</div>
-                      <Badge variant="outline" className="text-amber-600 border-amber-400 mt-1">{t.customerDash.pending}</Badge>
                     </div>
                   </div>
                   <div className="flex space-x-2">
-                    <Button onClick={() => updateStatus(booking._id, "Accepted")} className="w-full bg-green-600 hover:bg-green-700 text-white">✓ Accept</Button>
-                    <Button onClick={() => updateStatus(booking._id, "Cancelled")} variant="outline" className="w-full text-red-600 border-red-200 hover:bg-red-50">✕ Decline</Button>
+                    <Button disabled={busyId !== null} onClick={() => updateStatus(booking._id, "Accepted")} className="w-full bg-green-600 hover:bg-green-700 text-white">✓ Accept</Button>
+                    <Button disabled={busyId !== null} onClick={() => updateStatus(booking._id, "Cancelled")} variant="outline" className="w-full text-red-600 border-red-200 hover:bg-red-50">✕ Decline</Button>
                   </div>
                 </div>
               ))
@@ -272,30 +430,30 @@ export default function ProviderDashboard() {
             ) : (
               [...activeBookings, ...completedBookings.slice(0, 3)].map((booking) => (
                 <div key={booking._id} className="p-4 border rounded-lg space-y-2 bg-white">
-                  <div className="flex justify-between items-start">
+                  <div className="flex justify-between items-start gap-2">
                     <div>
                       <h4 className="font-semibold text-slate-900">{booking.service?.name || "Home Service"}</h4>
                       <p className="text-sm text-slate-600">Client: {booking.customer?.name || "Customer"}</p>
                       <p className="text-sm text-slate-500">{new Date(booking.date).toLocaleDateString()} at {booking.time}</p>
                       <p className="text-xs text-slate-500">📍 {booking.address}</p>
                     </div>
-                    <div>
-                      {booking.status === "Completed" ? (
-                        <Badge className="bg-green-100 text-green-700">{t.providerDash.completed}</Badge>
-                      ) : booking.status === "Paid" ? (
-                        <Badge className="bg-purple-100 text-purple-700">{t.customerDash.paid}</Badge>
-                      ) : (
-                        <Badge className="bg-blue-100 text-blue-700">{t.customerDash.accepted}</Badge>
+                    <div className="text-right space-y-1">
+                      <Badge variant="outline" className={STATUS_STYLES[booking.status]}>
+                        {t.flow.status[booking.status] || booking.status}
+                      </Badge>
+                      {booking.providerEarnings != null && (
+                        <p className="text-xs text-teal-700 font-semibold">+${booking.providerEarnings}</p>
                       )}
                     </div>
                   </div>
-                  {!["Completed", "Paid"].includes(booking.status) && (
-                    <div className="flex space-x-2 mt-2">
-                      <Button onClick={() => updateStatus(booking._id, "Completed")} className="w-full bg-teal-600 hover:bg-teal-700 text-white" size="sm">
-                        Mark as Completed
-                      </Button>
-                    </div>
-                  )}
+                  <div className="flex items-center gap-2 mt-2">
+                    {jobActions(booking)}
+                    {booking.status !== "Completed" && (
+                      <Link href={`/chat?bookingId=${booking._id}`}>
+                        <Button size="sm" variant="ghost">💬 {t.flow.chat}</Button>
+                      </Link>
+                    )}
+                  </div>
                 </div>
               ))
             )}
@@ -303,5 +461,13 @@ export default function ProviderDashboard() {
         </Card>
       </div>
     </div>
+  );
+}
+
+export default function ProviderDashboard() {
+  return (
+    <Suspense fallback={<div className="p-8">Loading dashboard...</div>}>
+      <ProviderDashboardContent />
+    </Suspense>
   );
 }

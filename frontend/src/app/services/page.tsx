@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/components/language-provider";
-import { API_BASE } from "@/lib/api";
+import { ApiError, apiFetch, getStoredUser, StoredUser } from "@/lib/api";
 
 interface Service {
   _id: string;
@@ -21,14 +21,25 @@ interface Service {
 
 interface Provider {
   _id: string;
-  user: { _id: string; name: string; email: string };
+  user: { _id: string; name: string };
   businessName: string;
   pricing: number;
   rating: number;
+  reviewCount?: number;
+  serviceArea?: string;
+  experience?: string;
+  plan?: "free" | "pro";
 }
+
+const todayString = () => {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 10);
+};
 
 export default function ServicesPage() {
   const { t } = useLanguage();
+  const [user, setUser] = useState<StoredUser | null>(null);
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -43,9 +54,11 @@ export default function ServicesPage() {
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [address, setAddress] = useState("");
+  const [notes, setNotes] = useState("");
   const [bookingLoading, setBookingLoading] = useState(false);
+  const [bookingError, setBookingError] = useState<string | null>(null);
 
-  // Add Service Modal State
+  // Add Service Modal State (admins only)
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [newServiceName, setNewServiceName] = useState("");
   const [newServiceCategory, setNewServiceCategory] = useState("");
@@ -54,6 +67,7 @@ export default function ServicesPage() {
   const [addLoading, setAddLoading] = useState(false);
 
   const router = useRouter();
+  const isAdmin = user?.role === "admin";
 
   const handleAddService = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,31 +75,24 @@ export default function ServicesPage() {
 
     setAddLoading(true);
     try {
-      const apiBase = API_BASE;
-      const res = await fetch(`${apiBase}/api/services`, {
+      await apiFetch("/api/services", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: {
           name: newServiceName,
           category: newServiceCategory,
           description: newServiceDescription,
           image: newServiceImage || "🛠️",
-        }),
+        },
       });
-
-      if (res.ok) {
-        setIsAddModalOpen(false);
-        setNewServiceName("");
-        setNewServiceCategory("");
-        setNewServiceDescription("");
-        setNewServiceImage("🛠️");
-        fetchServices();
-      } else {
-        alert("Failed to add service. Please check fields.");
-      }
-    } catch (err) {
-      console.error(err);
-      alert("Error adding service.");
+      setIsAddModalOpen(false);
+      setNewServiceName("");
+      setNewServiceCategory("");
+      setNewServiceDescription("");
+      setNewServiceImage("🛠️");
+      fetchServices();
+    } catch (e) {
+      const err = e as ApiError;
+      alert(err.message);
     } finally {
       setAddLoading(false);
     }
@@ -95,57 +102,42 @@ export default function ServicesPage() {
     setLoading(true);
     setError(null);
     try {
-      const apiBase = API_BASE;
-      const res = await fetch(`${apiBase}/api/services`);
-      if (!res.ok) {
-        throw new Error(`Server responded with status ${res.status}`);
-      }
-      const data = await res.json();
-      if (Array.isArray(data)) {
-        setServices(data);
-      } else {
-        setServices([]);
-      }
-    } catch (err: any) {
-      setError("Unable to connect to the backend server. Please start the dev server by running 'npm run dev'.");
+      const data = await apiFetch<Service[]>("/api/services", { auth: false });
+      setServices(Array.isArray(data) ? data : []);
+    } catch (e) {
+      const err = e as ApiError;
+      setError(err.message);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
+    setUser(getStoredUser());
     fetchServices();
   }, []);
 
   const openBookingModal = async (service: Service) => {
-    const userStr = localStorage.getItem("user");
-    if (!userStr) {
+    const current = getStoredUser();
+    if (!current) {
       router.push("/login");
+      return;
+    }
+    if (current.role !== "customer") {
+      alert("Only customer accounts can book services.");
       return;
     }
 
     setSelectedService(service);
+    setBookingError(null);
     setLoadingProviders(true);
-    
     try {
-      const apiBase = API_BASE;
-      const res = await fetch(`${apiBase}/api/services/${service._id}/providers`);
-      let data = await res.json();
-
-      // If no providers match exact skill, fetch general providers as fallback
-      if (!Array.isArray(data) || data.length === 0) {
-        const fallbackRes = await fetch(`${apiBase}/api/providers`);
-        if (fallbackRes.ok) {
-          const fallbackData = await fallbackRes.json();
-          if (Array.isArray(fallbackData) && fallbackData.length > 0) {
-            data = fallbackData;
-          }
-        }
-      }
-
+      // Only providers who actually offer this service can be booked for it.
+      const data = await apiFetch<Provider[]>(`/api/services/${service._id}/providers`, { auth: false });
       setProviders(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error("Failed to load providers:", err);
+      setProviders([]);
     } finally {
       setLoadingProviders(false);
     }
@@ -153,61 +145,36 @@ export default function ServicesPage() {
 
   const submitBooking = async () => {
     if (!selectedService) return;
-    
-    if (!selectedProvider) {
-      alert("Please select a provider first.");
-      return;
-    }
-    if (!date) {
-      alert("Please select a booking date.");
-      return;
-    }
-    if (!time) {
-      alert("Please select a booking time.");
-      return;
-    }
-    if (!address) {
-      alert("Please enter the service address.");
+    if (!selectedProvider || !date || !time || !address.trim()) {
+      setBookingError(t.flow.fillAll);
       return;
     }
 
     setBookingLoading(true);
+    setBookingError(null);
     try {
-      const userStr = localStorage.getItem("user");
-      if (!userStr) {
-        router.push("/login");
-        return;
-      }
-      const user = JSON.parse(userStr);
-
-      const apiBase = API_BASE;
-      const res = await fetch(`${apiBase}/api/bookings`, {
+      // The price is set by the server from the provider's rate.
+      await apiFetch("/api/bookings", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${user.token}`
-        },
-        body: JSON.stringify({
+        body: {
           providerId: selectedProvider._id,
           serviceId: selectedService._id,
           date,
           time,
           address,
-          price: selectedProvider.pricing || 50
-        })
+          notes: notes.trim() || undefined,
+        },
       });
-
-      if (res.ok) {
-        alert("Booking successful! You can view it in your customer dashboard.");
-        closeModal();
-        router.push("/dashboard/customer");
-      } else {
-        const errData = await res.json().catch(() => ({}));
-        alert(`Failed to book service: ${errData.message || res.statusText}`);
+      alert(t.flow.requestSent);
+      closeModal();
+      router.push("/dashboard/customer");
+    } catch (e) {
+      const err = e as ApiError;
+      if (err.status === 401) {
+        router.push("/login");
+        return;
       }
-    } catch (error) {
-      console.error("Error submitting booking:", error);
-      alert("Error submitting booking. Please ensure backend server is running.");
+      setBookingError(err.message);
     } finally {
       setBookingLoading(false);
     }
@@ -220,6 +187,8 @@ export default function ServicesPage() {
     setDate("");
     setTime("");
     setAddress("");
+    setNotes("");
+    setBookingError(null);
   };
 
   return (
@@ -230,12 +199,14 @@ export default function ServicesPage() {
             <h1 className="text-4xl font-extrabold tracking-tight text-slate-900">{t.services.title}</h1>
             <p className="mt-2 text-lg text-slate-600">{t.services.subtitle}</p>
           </div>
-          <Button 
-            className="bg-teal-600 hover:bg-teal-700 text-white font-semibold shadow-md shrink-0 self-start sm:self-auto"
-            onClick={() => setIsAddModalOpen(true)}
-          >
-            {t.services.addNew}
-          </Button>
+          {isAdmin && (
+            <Button
+              className="bg-teal-600 hover:bg-teal-700 text-white font-semibold shadow-md shrink-0 self-start sm:self-auto"
+              onClick={() => setIsAddModalOpen(true)}
+            >
+              {t.services.addNew}
+            </Button>
+          )}
         </div>
 
         {error && (
@@ -291,32 +262,40 @@ export default function ServicesPage() {
           <Card className="w-full max-w-xl max-h-[90vh] overflow-y-auto">
             <CardHeader>
               <CardTitle>{t.services.bookNow} {selectedService.name}</CardTitle>
-              <p className="text-sm text-muted-foreground">{t.services.selectProvider}</p>
+              <p className="text-sm text-muted-foreground">{t.flow.payAfterAccept}</p>
             </CardHeader>
             <CardContent className="space-y-6">
-              
+
               <div className="space-y-3">
                 <Label className="text-base font-semibold">{t.servicesExtra.selectProviderLabel}</Label>
                 {loadingProviders ? (
-                   <p className="text-sm text-slate-500">{t.servicesExtra.findingProviders}</p>
+                  <p className="text-sm text-slate-500">{t.servicesExtra.findingProviders}</p>
                 ) : providers.length === 0 ? (
-                   <p className="text-sm text-red-500">{t.servicesExtra.noProviders}</p>
+                  <p className="text-sm text-red-500">{t.servicesExtra.noProviders}</p>
                 ) : (
                   <div className="grid gap-3">
                     {providers.map(p => (
-                      <div 
-                        key={p._id} 
+                      <button
+                        type="button"
+                        key={p._id}
                         onClick={() => setSelectedProvider(p)}
-                        className={`p-4 border rounded-lg cursor-pointer transition-colors flex justify-between items-center ${selectedProvider?._id === p._id ? 'border-blue-600 bg-blue-50' : 'hover:border-slate-300'}`}
+                        className={`p-4 border rounded-lg text-left transition-colors flex justify-between items-center ${selectedProvider?._id === p._id ? 'border-blue-600 bg-blue-50' : 'bg-white hover:border-slate-300'}`}
                       >
                         <div>
-                          <p className="font-semibold text-slate-900">{p.businessName}</p>
-                          <p className="text-sm text-slate-500">⭐ {p.rating} / 5</p>
+                          <p className="font-semibold text-slate-900 flex items-center gap-2">
+                            {p.businessName}
+                            {p.plan === "pro" && <Badge className="bg-amber-100 text-amber-800 border-amber-200">PRO</Badge>}
+                          </p>
+                          <p className="text-sm text-slate-500">
+                            ⭐ {(p.rating || 0).toFixed(1)}{p.reviewCount ? ` (${p.reviewCount} ${t.flow.reviews})` : ""}
+                            {p.experience ? ` · ${p.experience}` : ""}
+                          </p>
+                          {p.serviceArea && <p className="text-xs text-slate-500">📍 {p.serviceArea}</p>}
                         </div>
-                        <div className="font-bold text-slate-900">
-                          ${p.pricing}/hr
+                        <div className="font-bold text-slate-900 whitespace-nowrap">
+                          ${p.pricing}{t.flow.perHour}
                         </div>
-                      </div>
+                      </button>
                     ))}
                   </div>
                 )}
@@ -328,7 +307,7 @@ export default function ServicesPage() {
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label htmlFor="date">{t.servicesExtra.date}</Label>
-                      <Input id="date" type="date" value={date} onChange={e => setDate(e.target.value)} />
+                      <Input id="date" type="date" min={todayString()} value={date} onChange={e => setDate(e.target.value)} />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="time">{t.servicesExtra.time}</Label>
@@ -339,15 +318,22 @@ export default function ServicesPage() {
                     <Label htmlFor="address">{t.servicesExtra.serviceAddress}</Label>
                     <Input id="address" placeholder="123 Main St, City" value={address} onChange={e => setAddress(e.target.value)} />
                   </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="notes">{t.flow.notes}</Label>
+                    <Input id="notes" placeholder={t.flow.notesPlaceholder} value={notes} maxLength={1000} onChange={e => setNotes(e.target.value)} />
+                  </div>
                 </div>
               )}
 
+              {bookingError && (
+                <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md p-3">{bookingError}</p>
+              )}
             </CardContent>
             <CardFooter className="flex justify-end space-x-2 border-t pt-4">
               <Button variant="outline" onClick={closeModal}>{t.servicesExtra.cancel}</Button>
               <Button
                 onClick={submitBooking}
-                disabled={bookingLoading}
+                disabled={bookingLoading || !selectedProvider}
                 className="bg-teal-600 hover:bg-teal-700 text-white font-semibold"
               >
                 {bookingLoading ? t.servicesExtra.confirming : t.servicesExtra.confirmBooking}

@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, Briefcase, CalendarCheck, DollarSign, TrendingUp, XCircle, Loader2, RefreshCw } from "lucide-react";
+import { Users, Briefcase, CalendarCheck, DollarSign, TrendingUp, XCircle, Loader2, RefreshCw, Star, Percent, Repeat, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/language-provider";
-import { apiUrl } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 
 interface AdminStats {
   totalUsers: number;
@@ -14,6 +14,10 @@ interface AdminStats {
   completedBookings: number;
   cancelledBookings: number;
   totalRevenue: number;
+  proProviders: number;
+  commissionRevenue: number;
+  subscriptionRevenue: number;
+  grossBookingValue: number;
   recentBookings: {
     _id: string;
     customer: { name: string; email: string } | null;
@@ -45,16 +49,7 @@ export default function AdminDashboard() {
     setLoading(true);
     setError(null);
     try {
-      const token = localStorage.getItem("token");
-      const res = await fetch(apiUrl("/api/admin/stats"), {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.message || "Failed to fetch stats");
-      }
-      const data = await res.json();
-      setStats(data);
+      setStats(await apiFetch<AdminStats>("/api/admin/stats"));
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -66,14 +61,21 @@ export default function AdminDashboard() {
     fetchStats();
   }, []);
 
-    const statCards = stats
+  const money = (n: number) =>
+    `${(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  const statCards = stats
     ? [
         { title: t.adminDash.totalUsers, value: stats.totalUsers.toLocaleString(), icon: Users, color: "text-blue-600", bg: "bg-blue-50" },
         { title: t.adminDash.totalProviders, value: stats.totalProviders.toLocaleString(), icon: Briefcase, color: "text-violet-600", bg: "bg-violet-50" },
         { title: t.adminDash.activeBookings, value: stats.activeBookings.toLocaleString(), icon: CalendarCheck, color: "text-amber-600", bg: "bg-amber-50" },
-        { title: t.adminDash.totalRevenue, value: `$${stats.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, icon: DollarSign, color: "text-emerald-600", bg: "bg-emerald-50" },
+        { title: t.adminDash.totalRevenue, value: money(stats.totalRevenue), icon: DollarSign, color: "text-emerald-600", bg: "bg-emerald-50" },
         { title: t.adminDash.completedBookings, value: stats.completedBookings.toLocaleString(), icon: TrendingUp, color: "text-green-600", bg: "bg-green-50" },
         { title: t.adminDash.cancelledBookings, value: stats.cancelledBookings.toLocaleString(), icon: XCircle, color: "text-red-600", bg: "bg-red-50" },
+        { title: t.flow.proProviders, value: (stats.proProviders || 0).toLocaleString(), icon: Star, color: "text-amber-600", bg: "bg-amber-50" },
+        { title: t.flow.commission, value: money(stats.commissionRevenue), icon: Percent, color: "text-teal-600", bg: "bg-teal-50" },
+        { title: t.flow.subscriptions, value: money(stats.subscriptionRevenue), icon: Repeat, color: "text-sky-600", bg: "bg-sky-50" },
+        { title: t.flow.bookingVolume, value: money(stats.grossBookingValue), icon: Wallet, color: "text-slate-600", bg: "bg-slate-100" },
       ]
     : [];
 
