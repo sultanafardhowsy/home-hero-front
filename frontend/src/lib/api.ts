@@ -6,6 +6,12 @@
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 /**
+ * Live features (chat, instant notifications) need a long-running server with socket.io.
+ * Set NEXT_PUBLIC_REALTIME=false when the API runs on serverless hosting such as Vercel.
+ */
+export const REALTIME_ENABLED = process.env.NEXT_PUBLIC_REALTIME !== "false";
+
+/**
  * Convenience wrapper — builds a full API path.
  * Usage: apiUrl("/api/auth/login")
  */

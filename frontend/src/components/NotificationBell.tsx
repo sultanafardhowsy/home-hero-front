@@ -6,7 +6,7 @@ import io from "socket.io-client";
 import { Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/language-provider";
-import { API_BASE, apiFetch, getStoredUser } from "@/lib/api";
+import { API_BASE, REALTIME_ENABLED, apiFetch, getStoredUser } from "@/lib/api";
 
 interface AppNotification {
   _id: string;
@@ -66,15 +66,15 @@ function Bell_() {
     const user = getStoredUser();
     if (!user) return;
     load();
-    const socket = io(API_BASE, { auth: { token: user.token } });
-    socket.on("notification", (n: AppNotification) => {
+    const socket = REALTIME_ENABLED ? io(API_BASE, { auth: { token: user.token } }) : null;
+    socket?.on("notification", (n: AppNotification) => {
       setItems((prev) => [n, ...prev].slice(0, 30));
       setUnread((u) => u + 1);
     });
-    // Fallback in case the socket drops.
+    // Polling: the only source without live updates, and a fallback if the socket drops.
     const timer = setInterval(load, 60_000);
     return () => {
-      socket.close();
+      socket?.close();
       clearInterval(timer);
     };
   }, [load]);

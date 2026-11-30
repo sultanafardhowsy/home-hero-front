@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/language-provider";
-import { ApiError, apiFetch, getStoredUser, StoredUser, BookingStatus, STATUS_STYLES } from "@/lib/api";
+import { REALTIME_ENABLED, ApiError, apiFetch, getStoredUser, StoredUser, BookingStatus, STATUS_STYLES } from "@/lib/api";
 
 interface Booking {
   _id: string;
@@ -305,7 +305,7 @@ function DashboardContent() {
                       {booking.status === "Completed" && booking.reviewed && (
                         <span className="text-xs text-muted-foreground self-center">✓ {t.flow.reviewed}</span>
                       )}
-                      {["Accepted", "Paid", "On the Way", "In Progress"].includes(booking.status) && (
+                      {REALTIME_ENABLED && ["Accepted", "Paid", "On the Way", "In Progress"].includes(booking.status) && (
                         <Link href={`/chat?bookingId=${booking._id}`}>
                           <Button size="sm" variant="ghost">💬 {t.flow.chat}</Button>
                         </Link>

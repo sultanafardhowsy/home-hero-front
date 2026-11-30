@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLanguage } from "@/components/language-provider";
-import { API_BASE, getStoredUser } from "@/lib/api";
+import { API_BASE, REALTIME_ENABLED, getStoredUser } from "@/lib/api";
 
 interface ChatMessage {
   _id: string;
@@ -30,6 +30,10 @@ function ChatContent() {
     const user = getStoredUser();
     if (!user) {
       router.push("/login");
+      return;
+    }
+    if (!REALTIME_ENABLED) {
+      setError("Live chat isn't available yet. Please contact the other person by phone or email for now.");
       return;
     }
     if (!bookingId) {

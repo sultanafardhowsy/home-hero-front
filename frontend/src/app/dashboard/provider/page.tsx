@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/components/language-provider";
-import { ApiError, apiFetch, getStoredUser, StoredUser, BookingStatus, STATUS_STYLES } from "@/lib/api";
+import { REALTIME_ENABLED, ApiError, apiFetch, getStoredUser, StoredUser, BookingStatus, STATUS_STYLES } from "@/lib/api";
 
 interface Booking {
   _id: string;
@@ -595,7 +595,7 @@ function ProviderDashboardContent() {
                   </div>
                   <div className="flex items-center gap-2 mt-2">
                     {jobActions(booking)}
-                    {booking.status !== "Completed" && (
+                    {REALTIME_ENABLED && booking.status !== "Completed" && (
                       <Link href={`/chat?bookingId=${booking._id}`}>
                         <Button size="sm" variant="ghost">💬 {t.flow.chat}</Button>
                       </Link>
