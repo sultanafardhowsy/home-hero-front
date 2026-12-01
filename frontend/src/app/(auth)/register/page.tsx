@@ -68,7 +68,8 @@ export default function RegisterPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">{t.register.password}</Label>
-              <Input id="password" type="password" required value={formData.password} onChange={handleChange} />
+              <Input id="password" type="password" autoComplete="new-password" required minLength={8} maxLength={72} value={formData.password} onChange={handleChange} />
+              <p className="text-xs text-slate-500">{t.sec.rule}</p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="role">{t.register.role}</Label>

@@ -40,6 +40,18 @@ export const getStoredUser = (): StoredUser | null => {
   }
 };
 
+/**
+ * The server rejected our login token (expired, password changed, signed out
+ * everywhere, or suspended): forget it and send the user to the login page.
+ */
+const endSession = () => {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem("user");
+  // A full page load (not router navigation) so no signed-in state survives anywhere.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  if (!window.location.pathname.startsWith("/login")) window.location.assign(`${window.location.origin}/login?expired=1`); // full reload clears all state
+};
+
 /** The language picked in the Language menu (saved in localStorage). */
 const currentLanguage = () => (typeof window !== "undefined" && localStorage.getItem("lang")) || "en";
 
@@ -88,6 +100,7 @@ export async function apiFetch<T = unknown>(
     data = null;
   }
 
+  if (res.status === 401 && token) endSession();
   if (!res.ok) {
     throw new ApiError(
       translateServerMessage(data?.message || res.statusText || "Request failed", currentLanguage()),
@@ -164,6 +177,7 @@ export async function apiUpload<T = unknown>(path: string, file: File, field = "
     throw new ApiError(translateServerMessage("Cannot reach the server. Please make sure the backend is running.", currentLanguage()), 0);
   }
   const data = await res.json().catch(() => null);
+  if (res.status === 401 && token) endSession();
   if (!res.ok) {
     throw new ApiError(translateServerMessage(data?.message || "Request failed", currentLanguage()), res.status, data?.code);
   }

@@ -153,14 +153,14 @@ export default function Navbar() {
                 </Link>
 
                 <div className="flex items-center gap-2 pl-2 border-l border-slate-200 dark:border-slate-700">
-                  <div className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+                  <Link href="/account" title={t.sec.account} className="flex items-center gap-2 rounded-lg px-1 text-sm text-slate-700 hover:text-teal-700 dark:text-slate-200">
                     <div className="h-8 w-8 rounded-full bg-teal-100 dark:bg-teal-900/50 flex items-center justify-center">
                       <User className="h-4 w-4 text-teal-600 dark:text-teal-400" />
                     </div>
                     <span className="font-medium max-w-[120px] truncate">
                       {user.name}
                     </span>
-                  </div>
+                  </Link>
                   <Button
                     variant="outline"
                     size="sm"
@@ -263,9 +263,9 @@ export default function Navbar() {
                     <p className="text-sm font-medium text-slate-900 dark:text-white">
                       {user.name}
                     </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 capitalize">
-                      {user.role}
-                    </p>
+                    <Link href="/account" onClick={() => setIsMenuOpen(false)} className="text-xs font-medium text-teal-700 hover:underline dark:text-teal-300">
+                      {t.sec.account}
+                    </Link>
                   </div>
                 </div>
 

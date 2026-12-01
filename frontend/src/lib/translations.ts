@@ -409,6 +409,27 @@ export const translations = {
       ],
     },
 
+    // Account security (Phase E)
+    sec: {
+      account: "Account & security",
+      title: "Account & security",
+      changeTitle: "Change password",
+      changeNote: "Other devices will be signed out.",
+      current: "Current password",
+      newPassword: "New password",
+      confirm: "Confirm new password",
+      rule: "At least 8 characters.",
+      save: "Change password",
+      changed: "Password changed. Other devices have been signed out.",
+      tooShort: "Password must be at least 8 characters",
+      mismatch: "The new passwords don't match.",
+      everywhereTitle: "Sign out everywhere",
+      everywhereNote: "Ends every session, including this one. Use it if you think someone else used your account.",
+      everywhere: "Sign out of all devices",
+      everywhereConfirm: "Sign out of all devices, including this one?",
+      sessionEnded: "Your session ended. Please log in again.",
+    },
+
     // Approvals, disputes and admin tools (Phase D)
     adm: {
       tabs: { overview: "Overview", approvals: "Approvals", disputes: "Disputes", catalog: "Catalog", settings: "Settings", audit: "Audit log" },
@@ -1052,6 +1073,27 @@ export const translations = {
         { name: "লন কাটা", text: "শীর্ষ রেটিংপ্রাপ্ত পেশাদার।" },
         { name: "ডিপ ক্লিনিং", text: "ঝকঝকে বাড়ি, কোনো ঝামেলা নেই।" },
       ],
+    },
+
+    // Account security (Phase E)
+    sec: {
+      account: "অ্যাকাউন্ট ও নিরাপত্তা",
+      title: "অ্যাকাউন্ট ও নিরাপত্তা",
+      changeTitle: "পাসওয়ার্ড পরিবর্তন",
+      changeNote: "অন্য ডিভাইসগুলো থেকে সাইন আউট হয়ে যাবে।",
+      current: "বর্তমান পাসওয়ার্ড",
+      newPassword: "নতুন পাসওয়ার্ড",
+      confirm: "নতুন পাসওয়ার্ড আবার লিখুন",
+      rule: "অন্তত ৮ অক্ষর।",
+      save: "পাসওয়ার্ড পরিবর্তন করুন",
+      changed: "পাসওয়ার্ড পরিবর্তন হয়েছে। অন্য ডিভাইসগুলো সাইন আউট হয়েছে।",
+      tooShort: "পাসওয়ার্ড অন্তত ৮ অক্ষরের হতে হবে",
+      mismatch: "নতুন পাসওয়ার্ড দুটি মেলেনি।",
+      everywhereTitle: "সব জায়গা থেকে সাইন আউট",
+      everywhereNote: "এই ডিভাইসসহ সব সেশন বন্ধ হবে। অন্য কেউ আপনার অ্যাকাউন্ট ব্যবহার করেছে মনে হলে এটি করুন।",
+      everywhere: "সব ডিভাইস থেকে সাইন আউট",
+      everywhereConfirm: "এই ডিভাইসসহ সব ডিভাইস থেকে সাইন আউট করবেন?",
+      sessionEnded: "আপনার সেশন শেষ হয়েছে। আবার লগইন করুন।",
     },
 
     // Approvals, disputes and admin tools (Phase D)
