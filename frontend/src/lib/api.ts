@@ -119,6 +119,7 @@ export type BookingStatus =
   | "On the Way"
   | "In Progress"
   | "Awaiting Confirmation"
+  | "Disputed"
   | "Completed"
   | "Cancelled";
 
@@ -129,6 +130,7 @@ export const STATUS_STYLES: Record<BookingStatus, string> = {
   "On the Way": "bg-indigo-50 text-indigo-700 border-indigo-300",
   "In Progress": "bg-violet-50 text-violet-700 border-violet-300",
   "Awaiting Confirmation": "bg-lime-50 text-lime-700 border-lime-300",
+  Disputed: "bg-orange-50 text-orange-700 border-orange-300",
   Completed: "bg-green-50 text-green-700 border-green-300",
   Cancelled: "bg-red-50 text-red-700 border-red-300",
 };
@@ -146,8 +148,9 @@ export interface BookingPolicy { freeCancelHours: number; lateCancelRefundPercen
 export interface CancellationQuote { canCancel: boolean; refundPercent: number; refundAmount: number; freeCancelUntil: string | null }
 
 /** Uploads one file as multipart/form-data (e.g. a service photo). */
-export async function apiUpload<T = unknown>(path: string, file: File, field = "image"): Promise<T> {
+export async function apiUpload<T = unknown>(path: string, file: File, field = "image", extra: Record<string, string> = {}): Promise<T> {
   const form = new FormData();
+  for (const [k, v] of Object.entries(extra)) form.append(k, v);
   form.append(field, file);
   const token = getStoredUser()?.token;
   let res: Response;
@@ -228,6 +231,50 @@ export interface PublicProvider extends ListingProvider {
   createdAt?: string;
   completedJobs?: number;
   listings: Listing[];
+}
+
+// ---------- Phase D: approval and disputes ----------
+
+export type ApprovalStatus = "draft" | "pending" | "approved" | "rejected";
+export type DocumentKind = "national_id" | "trade_license" | "certificate" | "other";
+export interface ProviderDocument { _id: string; kind: DocumentKind; contentType?: string; size?: number; uploadedAt: string }
+export interface Approval {
+  approvalStatus: ApprovalStatus;
+  approvalNote?: string | null;
+  submittedAt?: string | null;
+  reviewedAt?: string | null;
+  documents: ProviderDocument[];
+}
+
+export type DisputeReason = "not_done" | "poor_quality" | "no_show" | "damage" | "overcharged" | "other";
+export interface Dispute {
+  _id: string;
+  booking: string;
+  reason: DisputeReason;
+  description: string;
+  providerResponse?: string;
+  status: "open" | "resolved";
+  outcome?: "release" | "refund";
+  refundPercent?: number;
+  adminNote?: string;
+  createdAt: string;
+  resolvedAt?: string;
+}
+
+/** Opens a private file (e.g. a provider document) that needs the login token. */
+export async function openPrivateFile(path: string) {
+  const win = window.open("", "_blank"); // opened now so pop-up blockers allow it
+  try {
+    const token = getStoredUser()?.token;
+    const res = await fetch(apiUrl(path), { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!res.ok) throw new Error(String(res.status));
+    const url = URL.createObjectURL(await res.blob());
+    if (win) win.location.href = url;
+    else window.location.href = url;
+  } catch (e) {
+    win?.close();
+    throw e;
+  }
 }
 
 export interface ListingSearchResult { listings: Listing[]; page: number; totalPages: number; total: number }

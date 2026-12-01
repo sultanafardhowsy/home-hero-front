@@ -11,8 +11,10 @@ import { useLanguage } from "@/components/language-provider";
 import { useMoney } from "@/lib/money";
 import { useI18n } from "@/lib/i18n";
 import MyServices from "@/components/provider/MyServices";
+import ApprovalCard from "@/components/provider/ApprovalCard";
+import { DisputeDetails } from "@/components/booking/Dispute";
 import {
-  REALTIME_ENABLED, ApiError, apiFetch, getStoredUser, StoredUser, BookingStatus, BookingSnapshot, Entitlement, WorkingDay,
+  REALTIME_ENABLED, ApiError, apiFetch, getStoredUser, StoredUser, BookingStatus, BookingSnapshot, Entitlement, WorkingDay, Approval,
 } from "@/lib/api";
 import {
   BannerBadge, BannerButton, DashboardLoading, DashboardShell, EmptyState, HeroBanner, Meta, Notice, Panel,
@@ -36,7 +38,7 @@ interface Booking {
   customer?: { name: string; email: string; phone?: string };
 }
 
-interface ProviderProfile {
+interface ProviderProfile extends Approval {
   _id: string;
   businessName: string;
   experience?: string;
@@ -293,7 +295,7 @@ function ProviderDashboardContent() {
   if (loading || !user) return <DashboardLoading label={t.common.loading} />;
 
   const pendingBookings = bookings.filter((b) => b.status === "Pending");
-  const activeBookings = bookings.filter((b) => ["Accepted", "Paid", "On the Way", "In Progress", "Awaiting Confirmation"].includes(b.status));
+  const activeBookings = bookings.filter((b) => ["Accepted", "Paid", "On the Way", "In Progress", "Awaiting Confirmation", "Disputed"].includes(b.status));
   const completedBookings = bookings.filter((b) => b.status === "Completed");
   const displayName = profile?.businessName || user.name;
 
@@ -385,6 +387,7 @@ function ProviderDashboardContent() {
             <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">+{money(booking.providerEarnings)} {t.flow.afterFee}</p>
           )}
           {actions && <div className="flex flex-wrap items-center gap-2 pt-2">{actions}</div>}
+          {booking.status === "Disputed" && <DisputeDetails bookingId={booking._id} viewer="provider" />}
         </div>
       </div>
     </li>
@@ -420,7 +423,7 @@ function ProviderDashboardContent() {
               <Crown className="h-4 w-4" />
               {billingLoading ? t.common.processing : isPro ? t.flow.manageBilling : t.flow.upgrade}
             </BannerButton>
-            {profile && (
+            {profile?.approvalStatus === "approved" && (
               <BannerButton variant="secondary" onClick={() => router.push(`/providers/${profile._id}`)}>
                 <Eye className="h-4 w-4" /> {t.pub.viewProfile}
               </BannerButton>
@@ -434,6 +437,10 @@ function ProviderDashboardContent() {
       />
 
       {notice && <Notice kind={notice.kind} text={notice.text} onClose={() => setNotice(null)} />}
+
+      {profile && profile.approvalStatus && profile.approvalStatus !== "approved" && (
+        <ApprovalCard providerId={profile._id} approval={profile} onChange={(a) => setProfile({ ...profile, ...a })} />
+      )}
 
       {showSetup && (
         <Panel

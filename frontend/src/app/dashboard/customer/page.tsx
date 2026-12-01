@@ -13,6 +13,7 @@ import { useI18n } from "@/lib/i18n";
 import {
   REALTIME_ENABLED, ApiError, apiFetch, getStoredUser, StoredUser, BookingStatus, BookingPolicy, CancellationQuote, PaymentStatus,
 } from "@/lib/api";
+import { DisputeDetails, ReportProblemForm } from "@/components/booking/Dispute";
 import {
   BannerButton, DashboardLoading, DashboardShell, EmptyState, HeroBanner, Meta, Notice, Panel,
   RowButton, StatCard, StatusPill, Tile, initialsOf,
@@ -104,6 +105,9 @@ function DashboardContent() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<NoticeState>(null);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
+  const [reportingId, setReportingId] = useState<string | null>(null);
+  // When the bookings were last loaded; time-based buttons are worked out from this.
+  const [loadedAt, setLoadedAt] = useState(0);
   const [policy, setPolicy] = useState<BookingPolicy | null>(null);
   const verifiedSession = useRef<string | null>(null);
   const router = useRouter();
@@ -116,6 +120,7 @@ function DashboardContent() {
         apiFetch<{ totals: { spent?: number } }>("/api/payments/me"),
       ]);
       setBookings(Array.isArray(list) ? list : []);
+      setLoadedAt(Date.now());
       setTotalSpent(payments?.totals?.spent || 0);
     } catch (e) {
       const err = e as ApiError;
@@ -229,6 +234,12 @@ function DashboardContent() {
       setBusyId(null);
     }
   };
+
+  // A problem can be reported when the job is marked done, or once the start time
+  // has passed on a paid job (e.g. the provider didn't come).
+  const canReport = (b: Booking) =>
+    b.status === "Awaiting Confirmation" ||
+    (["Paid", "On the Way", "In Progress"].includes(b.status) && !!b.startsAt && new Date(b.startsAt).getTime() <= loadedAt);
 
   const when = (d: Date) =>
     `${i.date(d)} ${i.num(d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }))}`;
@@ -346,6 +357,11 @@ function DashboardContent() {
                             {busyId === booking._id ? t.common.processing : t.common.payNow}
                           </RowButton>
                         )}
+                        {canReport(booking) && reportingId !== booking._id && (
+                          <RowButton variant="ghost" onClick={() => setReportingId(booking._id)} disabled={busyId !== null}>
+                            {t.adm.reportProblem}
+                          </RowButton>
+                        )}
                         {booking.status === "Awaiting Confirmation" && (
                           <RowButton variant="success" onClick={() => handleConfirmDone(booking._id)} disabled={busyId !== null}>
                             <CheckCircle2 className="h-4 w-4" />
@@ -367,7 +383,7 @@ function DashboardContent() {
                             <CheckCircle2 className="h-3.5 w-3.5" /> {t.flow.reviewed}
                           </span>
                         )}
-                        {REALTIME_ENABLED && ["Accepted", "Paid", "On the Way", "In Progress", "Awaiting Confirmation"].includes(booking.status) && (
+                        {REALTIME_ENABLED && ["Accepted", "Paid", "On the Way", "In Progress", "Awaiting Confirmation", "Disputed"].includes(booking.status) && (
                           <Link href={`/chat?bookingId=${booking._id}`}>
                             <RowButton variant="ghost">
                               <MessageCircle className="h-4 w-4" /> {t.flow.chat}
@@ -377,6 +393,18 @@ function DashboardContent() {
                       </div>
                     </div>
                   </div>
+                  {booking.status === "Disputed" && <DisputeDetails bookingId={booking._id} viewer="customer" />}
+                  {reportingId === booking._id && (
+                    <ReportProblemForm
+                      bookingId={booking._id}
+                      onCancel={() => setReportingId(null)}
+                      onDone={() => {
+                        setReportingId(null);
+                        setNotice({ kind: "success", text: t.adm.reportSent });
+                        loadData();
+                      }}
+                    />
+                  )}
                   {reviewingId === booking._id && (
                     <ReviewForm
                       bookingId={booking._id}

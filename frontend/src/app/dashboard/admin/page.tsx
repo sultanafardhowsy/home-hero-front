@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import ApprovalsPanel from "@/components/admin/ApprovalsPanel";
+import DisputesPanel from "@/components/admin/DisputesPanel";
+import CatalogPanel from "@/components/admin/CatalogPanel";
+import SettingsPanel from "@/components/admin/SettingsPanel";
+import AuditPanel from "@/components/admin/AuditPanel";
 import {
   BarChart3, Briefcase, CalendarCheck, Crown, DollarSign, Percent, RefreshCw, Repeat, TrendingUp, Users,
   Wallet, XCircle, ClipboardList, ShieldCheck,
@@ -70,8 +76,16 @@ function SplitBar({ parts }: { parts: { label: string; value: number; color: str
   );
 }
 
-export default function AdminDashboard() {
+const TABS = ["overview", "approvals", "disputes", "catalog", "settings", "audit"] as const;
+type Tab = (typeof TABS)[number];
+
+function AdminContent() {
   const { t } = useLanguage();
+  const router = useRouter();
+  const params = useSearchParams();
+  const requested = params.get("tab") as Tab | null;
+  const tab: Tab = requested && (TABS as readonly string[]).includes(requested) ? requested : "overview";
+  const openTab = (next: Tab) => router.replace(next === "overview" ? "/dashboard/admin" : `/dashboard/admin?tab=${next}`, { scroll: false });
   const { money: fmt } = useMoney();
   const i = useI18n();
   const money = (n: number) => fmt(n, { cents: true });
@@ -125,7 +139,29 @@ export default function AdminDashboard() {
 
       {error && <Notice kind="error" text={`${error}. ${t.adminDash.adminOnly}`} />}
 
-      {stats && (
+      <nav aria-label="Admin sections" className="flex gap-1 overflow-x-auto rounded-2xl bg-white p-1.5 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
+        {TABS.map((k) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => openTab(k)}
+            aria-current={tab === k ? "page" : undefined}
+            className={`whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+              tab === k ? "bg-teal-600 text-white shadow" : "text-slate-600 hover:bg-teal-50 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-slate-800"
+            }`}
+          >
+            {t.adm.tabs[k]}
+          </button>
+        ))}
+      </nav>
+
+      {tab === "approvals" && <ApprovalsPanel />}
+      {tab === "disputes" && <DisputesPanel />}
+      {tab === "catalog" && <CatalogPanel />}
+      {tab === "settings" && <SettingsPanel />}
+      {tab === "audit" && <AuditPanel />}
+
+      {tab === "overview" && stats && (
         <>
           {/* Money */}
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
@@ -212,5 +248,14 @@ export default function AdminDashboard() {
         </>
       )}
     </DashboardShell>
+  );
+}
+
+export default function AdminDashboard() {
+  const { t } = useLanguage();
+  return (
+    <Suspense fallback={<DashboardLoading label={t.common.loading} />}>
+      <AdminContent />
+    </Suspense>
   );
 }

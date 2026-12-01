@@ -213,6 +213,7 @@ const STATUS_PILL: Record<BookingStatus, { cls: string; dot: string }> = {
   "On the Way": { cls: "bg-teal-50 text-teal-800 ring-teal-300 dark:bg-teal-500/10 dark:text-teal-200 dark:ring-teal-500/40", dot: "bg-teal-500 animate-pulse" },
   "In Progress": { cls: "bg-cyan-50 text-cyan-800 ring-cyan-300 dark:bg-cyan-500/10 dark:text-cyan-200 dark:ring-cyan-500/40", dot: "bg-cyan-500 animate-pulse" },
   "Awaiting Confirmation": { cls: "bg-lime-50 text-lime-800 ring-lime-300 dark:bg-lime-500/10 dark:text-lime-200 dark:ring-lime-500/40", dot: "bg-lime-500 animate-pulse" },
+  Disputed: { cls: "bg-orange-50 text-orange-800 ring-orange-300 dark:bg-orange-500/10 dark:text-orange-200 dark:ring-orange-500/40", dot: "bg-orange-500" },
   Completed: { cls: "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30", dot: "bg-emerald-500" },
   Cancelled: { cls: "bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/30", dot: "bg-rose-500" },
 };

@@ -106,6 +106,21 @@ const MESSAGES_BN: Record<string, string> = {
   "That time is not available. Please choose another slot.": "এই সময়টি খালি নেই। অন্য একটি সময় বেছে নিন।",
   "Working hours are not valid": "কাজের সময় সঠিক নয়",
   "Choose a date": "একটি তারিখ বেছে নিন",
+  "Upload a photo of your national ID first": "আগে আপনার জাতীয় পরিচয়পত্রের ছবি আপলোড করুন",
+  "Your documents are being reviewed. Please wait for the result.": "আপনার কাগজপত্র পর্যালোচনা চলছে। ফলাফলের জন্য অপেক্ষা করুন।",
+  "Document uploads are not set up yet.": "কাগজ আপলোড এখনো চালু হয়নি।",
+  "Documents must be 5 MB or smaller.": "কাগজ ৫ MB বা তার ছোট হতে হবে।",
+  "Only JPG, PNG, WebP or PDF files are allowed.": "শুধু JPG, PNG, WebP বা PDF ফাইল দেওয়া যাবে।",
+  "Choose what kind of document this is": "কাগজের ধরন বেছে নিন",
+  "Choose what went wrong": "কী সমস্যা হয়েছে বেছে নিন",
+  "Please describe the problem (at least 10 characters)": "সমস্যাটি লিখুন (অন্তত ১০ অক্ষর)",
+  "You can report a problem once the job is done or its start time has passed": "কাজ শেষ হলে বা শুরুর সময় পার হলে সমস্যা জানাতে পারবেন",
+  "A problem was already reported for this booking": "এই বুকিংয়ের জন্য আগেই সমস্যা জানানো হয়েছে",
+  "Please write your side of the story": "আপনার দিক থেকে ঘটনাটি লিখুন",
+  "This dispute is already resolved": "এই অভিযোগের নিষ্পত্তি আগেই হয়েছে",
+  "Tell the provider what to fix": "প্রোভাইডারকে কী ঠিক করতে হবে লিখুন",
+  "Add a short note explaining the decision": "সিদ্ধান্তের ব্যাখ্যা দিয়ে একটি ছোট নোট লিখুন",
+  "This provider is already approved": "এই প্রোভাইডার আগেই অনুমোদিত",
 };
 
 const BN_DIGITS = "০১২৩৪৫৬৭৮৯";
@@ -114,7 +129,7 @@ export const bnDigits = (s: string | number) => String(s).replace(/\d/g, (d) => 
 
 const STATUS_BN: Record<string, string> = {
   Pending: "অপেক্ষমাণ", Accepted: "গৃহীত", Paid: "পরিশোধিত", "On the Way": "পথে",
-  "In Progress": "চলমান", "Awaiting Confirmation": "নিশ্চিতকরণের অপেক্ষায়", Completed: "সম্পন্ন", Cancelled: "বাতিল",
+  "In Progress": "চলমান", "Awaiting Confirmation": "নিশ্চিতকরণের অপেক্ষায়", Disputed: "অভিযোগাধীন", Completed: "সম্পন্ন", Cancelled: "বাতিল",
 };
 
 /** Translates a message from the server, including a few with values inside. */
@@ -160,6 +175,14 @@ export const translateNotification = <T extends NotificationText>(n: T, language
     case "Work has started": return out("কাজ শুরু হয়েছে", "আপনার প্রোভাইডার কাজ শুরু করেছেন।");
     case "Job completed": return out("কাজ সম্পন্ন হয়েছে", "কেমন হলো? একটি রিভিউ দিন।");
     case "Your provider finished the job": return out("আপনার প্রোভাইডার কাজ শেষ করেছেন", "কাজটি শেষ হয়েছে কিনা নিশ্চিত করুন। ৩ দিন পর এটি স্বয়ংক্রিয়ভাবে নিশ্চিত হবে।");
+    case "You are approved!": return out("আপনি অনুমোদিত!", "গ্রাহকরা এখন আপনার সেবা খুঁজে বুক করতে পারবেন।");
+    case "Your documents need changes": return out("আপনার কাগজপত্রে পরিবর্তন দরকার");
+    case "New provider to review": return out("নতুন প্রোভাইডার পর্যালোচনা করুন");
+    case "A customer reported a problem": return out("একজন গ্রাহক সমস্যা জানিয়েছেন", "অনুগ্রহ করে আপনার উত্তর দিন।");
+    case "New dispute": return out("নতুন অভিযোগ");
+    case "Provider responded to a dispute": return out("প্রোভাইডার অভিযোগের উত্তর দিয়েছেন");
+    case "Your dispute was resolved": return out("আপনার অভিযোগের নিষ্পত্তি হয়েছে");
+    case "A dispute was resolved": return out("একটি অভিযোগের নিষ্পত্তি হয়েছে");
     case "Job confirmed": {
       m = body.match(/^(.+) confirmed the job is done\.$/);
       return out("কাজ নিশ্চিত হয়েছে", m ? `${m[1]} নিশ্চিত করেছেন যে কাজটি শেষ হয়েছে।` : undefined);
