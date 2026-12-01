@@ -5,15 +5,16 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   CalendarClock, CalendarDays, CheckCircle2, ClipboardList, Clock, CreditCard, MapPin,
-  MessageCircle, Search, Sparkles, Star, Wallet,
+  Heart, MessageCircle, Search, Sparkles, Star, Wallet,
 } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { useMoney } from "@/lib/money";
 import { useI18n } from "@/lib/i18n";
 import {
-  REALTIME_ENABLED, ApiError, apiFetch, getStoredUser, StoredUser, BookingStatus, BookingPolicy, CancellationQuote, PaymentStatus,
+  REALTIME_ENABLED, ApiError, apiFetch, getStoredUser, StoredUser, BookingStatus, BookingPolicy, CancellationQuote, PaymentStatus, Listing,
 } from "@/lib/api";
 import { DisputeDetails, ReportProblemForm } from "@/components/booking/Dispute";
+import ListingCard from "@/components/listing/ListingCard";
 import {
   BannerButton, DashboardLoading, DashboardShell, EmptyState, HeroBanner, Meta, Notice, Panel,
   RowButton, StatCard, StatusPill, Tile, initialsOf,
@@ -37,7 +38,8 @@ interface Booking {
   service?: { name: string; image?: string }; // bookings made before services were provider-owned
   snapshot?: { title?: string };
   category?: { icon?: string };
-  listing?: { images?: string[] };
+  listing?: { _id: string; images?: string[] };
+  paidAt?: string;
   provider?: { businessName: string; rating?: number };
 }
 
@@ -106,6 +108,7 @@ function DashboardContent() {
   const [notice, setNotice] = useState<NoticeState>(null);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [reportingId, setReportingId] = useState<string | null>(null);
+  const [saved, setSaved] = useState<Listing[]>([]);
   // When the bookings were last loaded; time-based buttons are worked out from this.
   const [loadedAt, setLoadedAt] = useState(0);
   const [policy, setPolicy] = useState<BookingPolicy | null>(null);
@@ -115,10 +118,12 @@ function DashboardContent() {
 
   const loadData = useCallback(async () => {
     try {
-      const [list, payments] = await Promise.all([
+      const [list, payments, favorites] = await Promise.all([
         apiFetch<Booking[]>("/api/bookings"),
         apiFetch<{ totals: { spent?: number } }>("/api/payments/me"),
+        apiFetch<Listing[]>("/api/favorites").catch(() => [] as Listing[]),
       ]);
+      setSaved(Array.isArray(favorites) ? favorites : []);
       setBookings(Array.isArray(list) ? list : []);
       setLoadedAt(Date.now());
       setTotalSpent(payments?.totals?.spent || 0);
@@ -373,6 +378,16 @@ function DashboardContent() {
                             {t.flow.cancelBooking}
                           </RowButton>
                         )}
+                        {booking.status === "Completed" && booking.listing?._id && (
+                          <Link href={`/services/${booking.listing._id}`}>
+                            <RowButton variant="outline">{t.ext.bookAgain}</RowButton>
+                          </Link>
+                        )}
+                        {booking.paidAt && (
+                          <Link href={`/bookings/${booking._id}/receipt`}>
+                            <RowButton variant="ghost">{t.ext.receipt}</RowButton>
+                          </Link>
+                        )}
                         {booking.status === "Completed" && !booking.reviewed && reviewingId !== booking._id && (
                           <RowButton variant="outline" onClick={() => setReviewingId(booking._id)}>
                             <Star className="h-4 w-4 text-amber-500" /> {t.flow.leaveReview}
@@ -420,6 +435,24 @@ function DashboardContent() {
                 </li>
               ))}
             </ul>
+          )}
+        </Panel>
+
+        <Panel icon={Heart} tone="rose" title={t.ext.savedTitle} subtitle={saved.length ? i.num(saved.length) : undefined} className="lg:col-span-3">
+          {saved.length === 0 ? (
+            <p className="text-sm text-slate-500 dark:text-slate-400">{t.ext.noSaved}</p>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {saved.map((l) => (
+                <ListingCard
+                  key={l._id}
+                  listing={l}
+                  onFavoriteChange={(isSaved) => {
+                    if (!isSaved) setSaved((list) => list.filter((x) => x._id !== l._id));
+                  }}
+                />
+              ))}
+            </div>
           )}
         </Panel>
 

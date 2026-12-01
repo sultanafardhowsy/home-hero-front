@@ -42,7 +42,7 @@ export default function AIChatBot() {
     return (
       <Button 
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-6 right-6 rounded-full w-14 h-14 shadow-xl z-50 text-2xl"
+        className="print:hidden fixed bottom-6 right-6 rounded-full w-14 h-14 shadow-xl z-50 text-2xl"
       >
         💬
       </Button>
@@ -50,7 +50,7 @@ export default function AIChatBot() {
   }
 
   return (
-    <Card className="fixed bottom-6 right-6 w-80 shadow-2xl z-50 flex flex-col h-[500px]">
+    <Card className="print:hidden fixed bottom-6 right-6 w-80 shadow-2xl z-50 flex flex-col h-[500px]">
       <CardHeader className="bg-teal-600 text-white rounded-t-lg flex flex-row justify-between items-center py-3">
         <CardTitle className="text-sm font-bold">{t.ui.assistantTitle}</CardTitle>
         <button onClick={() => setIsOpen(false)} className="text-white hover:text-gray-200 font-bold">✕</button>

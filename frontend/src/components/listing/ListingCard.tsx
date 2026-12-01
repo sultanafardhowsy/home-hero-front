@@ -6,9 +6,18 @@ import { useLanguage } from "@/components/language-provider";
 import { useMoney } from "@/lib/money";
 import { useI18n } from "@/lib/i18n";
 import { Listing, ListingProvider } from "@/lib/api";
+import FavoriteButton from "@/components/listing/FavoriteButton";
 
 /** A provider's service as a card that links to its public page. */
-export default function ListingCard({ listing, showProvider = true }: { listing: Listing; showProvider?: boolean }) {
+export default function ListingCard({
+  listing,
+  showProvider = true,
+  onFavoriteChange,
+}: {
+  listing: Listing;
+  showProvider?: boolean;
+  onFavoriteChange?: (saved: boolean) => void;
+}) {
   const { t } = useLanguage();
   const { money } = useMoney();
   const i = useI18n();
@@ -27,6 +36,7 @@ export default function ListingCard({ listing, showProvider = true }: { listing:
         ) : (
           <div className="flex h-full w-full items-center justify-center text-6xl">{listing.category?.icon || "🛠️"}</div>
         )}
+        <FavoriteButton listingId={listing._id} className="absolute right-3 top-3" onChange={onFavoriteChange} />
         {listing.category && (
           <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-medium text-teal-800 shadow-sm">
             {i.categoryName(listing.category)}

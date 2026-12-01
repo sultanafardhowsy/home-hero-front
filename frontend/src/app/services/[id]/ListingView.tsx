@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, BadgeCheck, MapPin, Star } from "lucide-react";
 import BookingForm from "@/components/booking/BookingForm";
 import ReviewList, { Stars } from "@/components/listing/ReviewList";
+import FavoriteButton from "@/components/listing/FavoriteButton";
 import { useLanguage } from "@/components/language-provider";
 import { useI18n } from "@/lib/i18n";
 import { useMoney } from "@/lib/money";
@@ -74,7 +75,10 @@ export default function ListingView({ listing }: { listing: Listing }) {
                   {listing.category.icon} {i.categoryName(listing.category)}
                 </Link>
               )}
-              <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">{listing.title}</h1>
+              <div className="flex items-start justify-between gap-3">
+                <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">{listing.title}</h1>
+                <FavoriteButton listingId={listing._id} className="shrink-0" />
+              </div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
                 {reviews && reviews.count > 0 && (
                   <span className="inline-flex items-center gap-1.5">

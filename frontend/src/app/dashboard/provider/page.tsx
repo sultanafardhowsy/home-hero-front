@@ -12,6 +12,7 @@ import { useMoney } from "@/lib/money";
 import { useI18n } from "@/lib/i18n";
 import MyServices from "@/components/provider/MyServices";
 import ApprovalCard from "@/components/provider/ApprovalCard";
+import Insights from "@/components/provider/Insights";
 import { DisputeDetails } from "@/components/booking/Dispute";
 import {
   REALTIME_ENABLED, ApiError, apiFetch, getStoredUser, StoredUser, BookingStatus, BookingSnapshot, Entitlement, WorkingDay, Approval,
@@ -35,6 +36,7 @@ interface Booking {
   snapshot?: BookingSnapshot;
   category?: { icon?: string };
   listing?: { images?: string[] };
+  paidAt?: string;
   customer?: { name: string; email: string; phone?: string };
 }
 
@@ -387,6 +389,11 @@ function ProviderDashboardContent() {
             <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">+{money(booking.providerEarnings)} {t.flow.afterFee}</p>
           )}
           {actions && <div className="flex flex-wrap items-center gap-2 pt-2">{actions}</div>}
+          {booking.paidAt && (
+            <Link href={`/bookings/${booking._id}/receipt`} className="inline-block pt-1 text-xs font-medium text-teal-700 hover:underline dark:text-teal-300">
+              {t.ext.receipt} →
+            </Link>
+          )}
           {booking.status === "Disputed" && <DisputeDetails bookingId={booking._id} viewer="provider" />}
         </div>
       </div>
@@ -532,6 +539,8 @@ function ProviderDashboardContent() {
       </div>
 
       <MyServices defaultArea={profile?.serviceArea} onChange={onServicesChange} />
+
+      {profile?.approvalStatus === "approved" && <Insights />}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel
