@@ -103,6 +103,9 @@ const MESSAGES_BN: Record<string, string> = {
   "This plan is not available for purchase yet.": "এই প্ল্যান এখনো কেনা যাচ্ছে না।",
   "You already have a subscription. Use Manage billing to change your plan.": "আপনার আগে থেকেই একটি সাবস্ক্রিপশন আছে। প্ল্যান বদলাতে বিলিং পরিচালনা ব্যবহার করুন।",
   "A category with this key already exists": "এই কী দিয়ে একটি বিভাগ আগেই আছে",
+  "That time is not available. Please choose another slot.": "এই সময়টি খালি নেই। অন্য একটি সময় বেছে নিন।",
+  "Working hours are not valid": "কাজের সময় সঠিক নয়",
+  "Choose a date": "একটি তারিখ বেছে নিন",
 };
 
 const BN_DIGITS = "০১২৩৪৫৬৭৮৯";
@@ -111,7 +114,7 @@ export const bnDigits = (s: string | number) => String(s).replace(/\d/g, (d) => 
 
 const STATUS_BN: Record<string, string> = {
   Pending: "অপেক্ষমাণ", Accepted: "গৃহীত", Paid: "পরিশোধিত", "On the Way": "পথে",
-  "In Progress": "চলমান", Completed: "সম্পন্ন", Cancelled: "বাতিল",
+  "In Progress": "চলমান", "Awaiting Confirmation": "নিশ্চিতকরণের অপেক্ষায়", Completed: "সম্পন্ন", Cancelled: "বাতিল",
 };
 
 /** Translates a message from the server, including a few with values inside. */
@@ -156,9 +159,17 @@ export const translateNotification = <T extends NotificationText>(n: T, language
     case "Your provider is on the way": return out("আপনার প্রোভাইডার আসছেন", "তিনি শীঘ্রই পৌঁছাবেন।");
     case "Work has started": return out("কাজ শুরু হয়েছে", "আপনার প্রোভাইডার কাজ শুরু করেছেন।");
     case "Job completed": return out("কাজ সম্পন্ন হয়েছে", "কেমন হলো? একটি রিভিউ দিন।");
-    case "Refund issued":
+    case "Your provider finished the job": return out("আপনার প্রোভাইডার কাজ শেষ করেছেন", "কাজটি শেষ হয়েছে কিনা নিশ্চিত করুন। ৩ দিন পর এটি স্বয়ংক্রিয়ভাবে নিশ্চিত হবে।");
+    case "Job confirmed": {
+      m = body.match(/^(.+) confirmed the job is done\.$/);
+      return out("কাজ নিশ্চিত হয়েছে", m ? `${m[1]} নিশ্চিত করেছেন যে কাজটি শেষ হয়েছে।` : undefined);
+    }
+    case "Refund issued": {
+      const part = body.match(/^\$([\d.,]+) of your \$([\d.,]+) payment/);
+      if (part) return out("রিফান্ড দেওয়া হয়েছে", `আপনার ${usd(part[2]!)} পেমেন্টের মধ্যে ${usd(part[1]!)} ফেরত দেওয়া হয়েছে। অ্যাকাউন্টে দেখাতে ৫–১০ দিন লাগতে পারে।`);
       m = body.match(/\$([\d.,]+)/);
       return out("রিফান্ড দেওয়া হয়েছে", m ? `আপনার ${usd(m[1]!)} পেমেন্ট ফেরত দেওয়া হয়েছে। অ্যাকাউন্টে দেখাতে ৫–১০ দিন লাগতে পারে।` : undefined);
+    }
     case "Booking paid":
       m = body.match(/\$([\d.,]+).*\$([\d.,]+)/);
       return out("বুকিং পরিশোধিত", m ? `গ্রাহক ${usd(m[1]!)} পরিশোধ করেছেন। এই কাজে আপনার আয় ${usd(m[2]!)}।` : undefined);
@@ -180,10 +191,11 @@ export const translateNotification = <T extends NotificationText>(n: T, language
     case "Your request was declined":
     case "A booking was cancelled": {
       const title = n.title === "Your request was declined" ? "আপনার অনুরোধ প্রত্যাখ্যাত হয়েছে" : "একটি বুকিং বাতিল হয়েছে";
-      m = body.match(/^(.+?) cancelled the booking(?:: (.*?))?\.?( A full refund has been issued\.)?$/);
+      m = body.match(/^(.+?) cancelled the booking(?:: (.*?))?\.?(?: A (full|(\d+)%) refund has been issued\.)?$/);
       if (!m) return out(title);
       const reason = m[2] ? `: ${m[2]}` : "";
-      return out(title, `${m[1]} বুকিংটি বাতিল করেছেন${reason}।${m[3] ? " সম্পূর্ণ টাকা ফেরত দেওয়া হয়েছে।" : ""}`);
+      const refund = m[3] === "full" ? " সম্পূর্ণ টাকা ফেরত দেওয়া হয়েছে।" : m[4] ? ` ${bnDigits(m[4])}% টাকা ফেরত দেওয়া হয়েছে।` : "";
+      return out(title, `${m[1]} বুকিংটি বাতিল করেছেন${reason}।${refund}`);
     }
   }
 

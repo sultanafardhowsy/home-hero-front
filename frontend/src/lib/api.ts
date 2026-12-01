@@ -118,6 +118,7 @@ export type BookingStatus =
   | "Paid"
   | "On the Way"
   | "In Progress"
+  | "Awaiting Confirmation"
   | "Completed"
   | "Cancelled";
 
@@ -127,9 +128,22 @@ export const STATUS_STYLES: Record<BookingStatus, string> = {
   Paid: "bg-purple-50 text-purple-700 border-purple-300",
   "On the Way": "bg-indigo-50 text-indigo-700 border-indigo-300",
   "In Progress": "bg-violet-50 text-violet-700 border-violet-300",
+  "Awaiting Confirmation": "bg-lime-50 text-lime-700 border-lime-300",
   Completed: "bg-green-50 text-green-700 border-green-300",
   Cancelled: "bg-red-50 text-red-700 border-red-300",
 };
+
+export type PaymentStatus = "unpaid" | "paid" | "partially_refunded" | "refunded";
+
+/** A provider's working day (0 = Sunday), times in "HH:MM". */
+export interface WorkingDay { day: number; start: string; end: string }
+
+export interface Slot { time: string; available: boolean }
+
+/** Cancellation and confirmation rules from /api/bookings/policy. */
+export interface BookingPolicy { freeCancelHours: number; lateCancelRefundPercent: number; autoConfirmHours: number }
+
+export interface CancellationQuote { canCancel: boolean; refundPercent: number; refundAmount: number; freeCancelUntil: string | null }
 
 /** Uploads one file as multipart/form-data (e.g. a service photo). */
 export async function apiUpload<T = unknown>(path: string, file: File, field = "image"): Promise<T> {

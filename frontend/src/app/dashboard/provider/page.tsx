@@ -11,7 +11,9 @@ import { useLanguage } from "@/components/language-provider";
 import { useMoney } from "@/lib/money";
 import { useI18n } from "@/lib/i18n";
 import MyServices from "@/components/provider/MyServices";
-import { REALTIME_ENABLED, ApiError, apiFetch, getStoredUser, StoredUser, BookingStatus, BookingSnapshot, Entitlement } from "@/lib/api";
+import {
+  REALTIME_ENABLED, ApiError, apiFetch, getStoredUser, StoredUser, BookingStatus, BookingSnapshot, Entitlement, WorkingDay,
+} from "@/lib/api";
 import {
   BannerBadge, BannerButton, DashboardLoading, DashboardShell, EmptyState, HeroBanner, Meta, Notice, Panel,
   RowButton, StatCard, StatusPill, Tile, initialsOf,
@@ -40,6 +42,7 @@ interface ProviderProfile {
   experience?: string;
   serviceArea?: string;
   availability?: boolean;
+  workingHours?: WorkingDay[];
   rating: number;
   plan: string;
   entitlement: Entitlement;
@@ -62,6 +65,19 @@ interface Review {
   customer?: { name: string };
   serviceTitle?: string;
 }
+
+// Working-hours editor: the week starts on Saturday in Bangladesh.
+const WEEK = [6, 0, 1, 2, 3, 4, 5];
+const HOUR_OPTIONS = Array.from({ length: 18 }, (_, k) => `${String(k + 6).padStart(2, "0")}:00`); // 06:00 ... 23:00
+type HoursState = Record<number, { on: boolean; start: string; end: string }>;
+const hoursState = (list?: WorkingDay[]): HoursState => {
+  const out: HoursState = {};
+  for (const d of WEEK) {
+    const h = list?.length ? list.find((x) => x.day === d) : { day: d, start: "09:00", end: "18:00" };
+    out[d] = { on: !!h, start: h?.start || "09:00", end: h?.end || "18:00" };
+  }
+  return out;
+};
 
 type NoticeState = { kind: "info" | "success" | "error"; text: string } | null;
 
@@ -88,6 +104,7 @@ function ProviderDashboardContent() {
   const [experience, setExperience] = useState("");
   const [serviceArea, setServiceArea] = useState("");
   const [availability, setAvailability] = useState(true);
+  const [hours, setHours] = useState<HoursState>(() => hoursState());
   const verifiedSession = useRef<string | null>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -98,6 +115,7 @@ function ProviderDashboardContent() {
     setExperience(data.experience || "");
     setServiceArea(data.serviceArea || "");
     setAvailability(data.availability !== false);
+    setHours(hoursState(data.workingHours));
   };
 
   const fetchBookings = useCallback(async () => {
@@ -219,7 +237,13 @@ function ProviderDashboardContent() {
     try {
       const data = await apiFetch<ProviderProfile>("/api/providers/me", {
         method: "PATCH",
-        body: { businessName, experience, serviceArea, availability },
+        body: {
+          businessName,
+          experience,
+          serviceArea,
+          availability,
+          workingHours: WEEK.filter((d) => hours[d]!.on).map((d) => ({ day: d, start: hours[d]!.start, end: hours[d]!.end })),
+        },
       });
       applyProfile(data);
       setShowSetup(false);
@@ -230,6 +254,11 @@ function ProviderDashboardContent() {
     } finally {
       setProfileLoading(false);
     }
+  };
+
+  // A provider who can't do a paid job cancels it; the customer is refunded in full.
+  const cancelPaidJob = (bookingId: string) => {
+    if (confirm(t.book.providerCancelPrompt)) updateStatus(bookingId, "Cancelled");
   };
 
   const updateStatus = async (bookingId: string, status: BookingStatus) => {
@@ -264,7 +293,7 @@ function ProviderDashboardContent() {
   if (loading || !user) return <DashboardLoading label={t.common.loading} />;
 
   const pendingBookings = bookings.filter((b) => b.status === "Pending");
-  const activeBookings = bookings.filter((b) => ["Accepted", "Paid", "On the Way", "In Progress"].includes(b.status));
+  const activeBookings = bookings.filter((b) => ["Accepted", "Paid", "On the Way", "In Progress", "Awaiting Confirmation"].includes(b.status));
   const completedBookings = bookings.filter((b) => b.status === "Completed");
   const displayName = profile?.businessName || user.name;
 
@@ -291,19 +320,33 @@ function ProviderDashboardContent() {
             <RowButton disabled={busy} onClick={() => updateStatus(b._id, "In Progress")}>
               <Play className="h-4 w-4" /> {label(t.flow.startJob)}
             </RowButton>
+            <RowButton variant="ghost" disabled={busy} onClick={() => cancelPaidJob(b._id)}>
+              <X className="h-4 w-4" /> {t.book.cantDoIt}
+            </RowButton>
           </>
         );
       case "On the Way":
         return (
-          <RowButton disabled={busy} onClick={() => updateStatus(b._id, "In Progress")}>
-            <Play className="h-4 w-4" /> {label(t.flow.startJob)}
-          </RowButton>
+          <>
+            <RowButton disabled={busy} onClick={() => updateStatus(b._id, "In Progress")}>
+              <Play className="h-4 w-4" /> {label(t.flow.startJob)}
+            </RowButton>
+            <RowButton variant="ghost" disabled={busy} onClick={() => cancelPaidJob(b._id)}>
+              <X className="h-4 w-4" /> {t.book.cantDoIt}
+            </RowButton>
+          </>
         );
       case "In Progress":
         return (
-          <RowButton variant="success" disabled={busy} onClick={() => updateStatus(b._id, "Completed")}>
-            <CheckCircle2 className="h-4 w-4" /> {label(t.flow.completeJob)}
+          <RowButton variant="success" disabled={busy} onClick={() => updateStatus(b._id, "Awaiting Confirmation")}>
+            <CheckCircle2 className="h-4 w-4" /> {label(t.book.markDone)}
           </RowButton>
+        );
+      case "Awaiting Confirmation":
+        return (
+          <span className="inline-flex items-center gap-1.5 rounded-lg bg-lime-50 px-3 py-2 text-xs font-medium text-lime-800 dark:bg-lime-500/10 dark:text-lime-200">
+            <Hourglass className="h-3.5 w-3.5" /> {t.book.waitingConfirm}
+          </span>
         );
       default:
         return null;
@@ -409,6 +452,38 @@ function ProviderDashboardContent() {
                 <span className={labelCls}>{t.flow.serviceArea}</span>
                 <input className={inputCls} placeholder={t.flow.serviceAreaPlaceholder} value={serviceArea} onChange={(e) => setServiceArea(e.target.value)} />
               </label>
+            </div>
+
+            <div className="space-y-2">
+              <p className={labelCls}>{t.book.workingHours}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{t.book.workingHoursHint}</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {WEEK.map((d) => {
+                  const h = hours[d]!;
+                  const set = (patch: Partial<HoursState[number]>) => setHours((prev) => ({ ...prev, [d]: { ...prev[d]!, ...patch } }));
+                  return (
+                    <div key={d} className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-200 dark:bg-slate-800/60 dark:ring-slate-700">
+                      <label className="flex w-24 shrink-0 cursor-pointer items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+                        <input type="checkbox" checked={h.on} onChange={(e) => set({ on: e.target.checked })} className="h-4 w-4 accent-teal-600" />
+                        {t.book.days[d]}
+                      </label>
+                      {h.on ? (
+                        <div className="flex items-center gap-1.5 text-sm">
+                          <select aria-label={`${t.book.days[d]} start`} value={h.start} onChange={(e) => set({ start: e.target.value })} className="rounded-md border border-slate-200 bg-white px-1.5 py-1 dark:border-slate-700 dark:bg-slate-900">
+                            {HOUR_OPTIONS.slice(0, -1).map((o) => <option key={o} value={o}>{i.num(o)}</option>)}
+                          </select>
+                          <span className="text-slate-400">{t.book.to}</span>
+                          <select aria-label={`${t.book.days[d]} end`} value={h.end} onChange={(e) => set({ end: e.target.value })} className="rounded-md border border-slate-200 bg-white px-1.5 py-1 dark:border-slate-700 dark:bg-slate-900">
+                            {HOUR_OPTIONS.filter((o) => o > h.start).map((o) => <option key={o} value={o}>{i.num(o)}</option>)}
+                          </select>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-slate-400">{t.book.dayOff}</span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
             <label className="flex w-fit cursor-pointer items-center gap-3 rounded-xl bg-slate-50 px-4 py-3 text-sm font-medium text-slate-700 ring-1 ring-slate-200 dark:bg-slate-800/60 dark:text-slate-200 dark:ring-slate-700">

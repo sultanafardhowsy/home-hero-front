@@ -10,7 +10,9 @@ import {
 import { useLanguage } from "@/components/language-provider";
 import { useMoney } from "@/lib/money";
 import { useI18n } from "@/lib/i18n";
-import { REALTIME_ENABLED, ApiError, apiFetch, getStoredUser, StoredUser, BookingStatus } from "@/lib/api";
+import {
+  REALTIME_ENABLED, ApiError, apiFetch, getStoredUser, StoredUser, BookingStatus, BookingPolicy, CancellationQuote, PaymentStatus,
+} from "@/lib/api";
 import {
   BannerButton, DashboardLoading, DashboardShell, EmptyState, HeroBanner, Meta, Notice, Panel,
   RowButton, StatCard, StatusPill, Tile, initialsOf,
@@ -25,6 +27,11 @@ interface Booking {
   status: BookingStatus;
   cancelledBy?: string;
   refundedAt?: string;
+  paymentStatus?: PaymentStatus;
+  refundAmount?: number;
+  startsAt?: string;
+  workDoneAt?: string;
+  autoConfirmed?: boolean;
   reviewed?: boolean;
   service?: { name: string; image?: string }; // bookings made before services were provider-owned
   snapshot?: { title?: string };
@@ -97,6 +104,7 @@ function DashboardContent() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<NoticeState>(null);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
+  const [policy, setPolicy] = useState<BookingPolicy | null>(null);
   const verifiedSession = useRef<string | null>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -130,6 +138,7 @@ function DashboardContent() {
     }
     setUser(stored);
     loadData();
+    apiFetch<BookingPolicy>("/api/bookings/policy", { auth: false }).then(setPolicy).catch(() => undefined);
   }, [router, loadData]);
 
   // Back from Stripe: ask the server to confirm the payment with Stripe.
@@ -181,11 +190,20 @@ function DashboardContent() {
     }
   };
 
-  const handleCancel = async (bookingId: string) => {
-    if (!confirm(t.flow.confirmCancel)) return;
-    setBusyId(bookingId);
+  const handleCancel = async (booking: Booking) => {
+    setBusyId(booking._id);
     try {
-      await apiFetch(`/api/bookings/${bookingId}/status`, { method: "PATCH", body: { status: "Cancelled" } });
+      // After payment, show exactly what cancelling now would refund.
+      let question = t.flow.confirmCancel;
+      if (booking.status === "Paid") {
+        const quote = await apiFetch<CancellationQuote>(`/api/bookings/${booking._id}/cancellation`);
+        question = (quote.refundPercent >= 100 ? t.book.cancelPaidFull : t.book.cancelPaidPartial)
+          .replace("{amount}", money(quote.refundAmount))
+          .replace("{percent}", i.num(quote.refundPercent))
+          .replace("{hours}", i.num(policy?.freeCancelHours ?? 24));
+      }
+      if (!confirm(question)) return;
+      await apiFetch(`/api/bookings/${booking._id}/status`, { method: "PATCH", body: { status: "Cancelled" } });
       await loadData();
     } catch (e) {
       const err = e as ApiError;
@@ -194,6 +212,30 @@ function DashboardContent() {
       setBusyId(null);
     }
   };
+
+  // The provider marked the job done; the customer confirms it, then reviews.
+  const handleConfirmDone = async (bookingId: string) => {
+    if (!confirm(t.book.confirmDonePrompt)) return;
+    setBusyId(bookingId);
+    try {
+      await apiFetch(`/api/bookings/${bookingId}/status`, { method: "PATCH", body: { status: "Completed" } });
+      setNotice({ kind: "success", text: t.book.confirmedThanks });
+      setReviewingId(bookingId);
+      await loadData();
+    } catch (e) {
+      const err = e as ApiError;
+      setNotice({ kind: "error", text: err.message });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const when = (d: Date) =>
+    `${i.date(d)} ${i.num(d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }))}`;
+  const freeCancelUntil = (b: Booking) =>
+    b.startsAt && policy ? new Date(new Date(b.startsAt).getTime() - policy.freeCancelHours * 3_600_000) : null;
+  const autoConfirmAt = (b: Booking) =>
+    b.workDoneAt && policy ? new Date(new Date(b.workDoneAt).getTime() + policy.autoConfirmHours * 3_600_000) : null;
 
   if (loading || !user) return <DashboardLoading label={t.common.loading} />;
 
@@ -274,11 +316,28 @@ function DashboardContent() {
                         <Meta icon={Clock}>{i.num(booking.time)}</Meta>
                         {booking.address && <Meta icon={MapPin}>{booking.address}</Meta>}
                       </div>
+                      {booking.status === "Paid" && (() => {
+                        const until = freeCancelUntil(booking);
+                        return until && until.getTime() > Date.now() ? (
+                          <p className="text-xs text-emerald-700 dark:text-emerald-400">{t.book.freeCancelUntil.replace("{when}", when(until))}</p>
+                        ) : null;
+                      })()}
+                      {booking.status === "Awaiting Confirmation" && autoConfirmAt(booking) && (
+                        <p className="text-xs text-slate-500">{t.book.autoConfirmOn.replace("{when}", when(autoConfirmAt(booking)!))}</p>
+                      )}
+                      {booking.status === "Completed" && booking.autoConfirmed && (
+                        <p className="text-xs text-slate-500">{t.book.autoConfirmed}</p>
+                      )}
                     </div>
                     <div className="flex flex-row items-center gap-3 sm:flex-col sm:items-end">
                       <div className="text-right">
                         <p className="text-xl font-extrabold text-slate-900 dark:text-white">{money(booking.price)}</p>
                         {isTaka && <p className="text-[11px] text-slate-400">{usd(booking.price)}</p>}
+                        {(booking.paymentStatus === "refunded" || booking.paymentStatus === "partially_refunded") && (booking.refundAmount ?? 0) > 0 && (
+                          <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                            {(booking.paymentStatus === "refunded" ? t.book.refunded : t.book.partiallyRefunded).replace("{amount}", money(booking.refundAmount!))}
+                          </p>
+                        )}
                       </div>
                       <div className="flex flex-wrap gap-2 sm:justify-end">
                         {booking.status === "Accepted" && (
@@ -287,8 +346,14 @@ function DashboardContent() {
                             {busyId === booking._id ? t.common.processing : t.common.payNow}
                           </RowButton>
                         )}
-                        {["Pending", "Accepted"].includes(booking.status) && (
-                          <RowButton variant="danger" onClick={() => handleCancel(booking._id)} disabled={busyId !== null}>
+                        {booking.status === "Awaiting Confirmation" && (
+                          <RowButton variant="success" onClick={() => handleConfirmDone(booking._id)} disabled={busyId !== null}>
+                            <CheckCircle2 className="h-4 w-4" />
+                            {busyId === booking._id ? t.common.processing : t.book.confirmDone}
+                          </RowButton>
+                        )}
+                        {["Pending", "Accepted", "Paid"].includes(booking.status) && (
+                          <RowButton variant="danger" onClick={() => handleCancel(booking)} disabled={busyId !== null}>
                             {t.flow.cancelBooking}
                           </RowButton>
                         )}
@@ -302,7 +367,7 @@ function DashboardContent() {
                             <CheckCircle2 className="h-3.5 w-3.5" /> {t.flow.reviewed}
                           </span>
                         )}
-                        {REALTIME_ENABLED && ["Accepted", "Paid", "On the Way", "In Progress"].includes(booking.status) && (
+                        {REALTIME_ENABLED && ["Accepted", "Paid", "On the Way", "In Progress", "Awaiting Confirmation"].includes(booking.status) && (
                           <Link href={`/chat?bookingId=${booking._id}`}>
                             <RowButton variant="ghost">
                               <MessageCircle className="h-4 w-4" /> {t.flow.chat}

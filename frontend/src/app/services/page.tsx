@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/components/language-provider";
 import { useMoney } from "@/lib/money";
 import { useI18n } from "@/lib/i18n";
-import { ApiError, apiFetch, getStoredUser, StoredUser, Category, Listing, ListingProvider } from "@/lib/api";
+import { ApiError, apiFetch, getStoredUser, StoredUser, Category, Listing, ListingProvider, Slot, BookingPolicy } from "@/lib/api";
 
 const todayString = () => {
   const d = new Date();
@@ -41,6 +41,11 @@ export default function ServicesPage() {
   const [notes, setNotes] = useState("");
   const [bookingLoading, setBookingLoading] = useState(false);
   const [bookingError, setBookingError] = useState<string | null>(null);
+  // Free one-hour slots for the chosen provider and date.
+  // Results are tagged with the provider/date/version they were loaded for.
+  const [slotData, setSlotData] = useState<{ key: string; slots: Slot[] } | null>(null);
+  const [slotsVersion, setSlotsVersion] = useState(0);
+  const [policy, setPolicy] = useState<BookingPolicy | null>(null);
 
   // Add Service Modal State (admins only)
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -99,7 +104,19 @@ export default function ServicesPage() {
   useEffect(() => {
     setUser(getStoredUser());
     fetchServices();
+    apiFetch<BookingPolicy>("/api/bookings/policy", { auth: false }).then(setPolicy).catch(() => undefined);
   }, []);
+
+  const listingId = selectedProvider?._id;
+  const slotKey = listingId && date ? `${listingId}|${date}|${slotsVersion}` : null;
+  const slots = slotData && slotData.key === slotKey ? slotData.slots : null;
+  const slotsLoading = !!slotKey && !slots;
+  useEffect(() => {
+    if (!slotKey || !listingId) return; // the picker shows a hint until both are chosen
+    apiFetch<{ slots: Slot[] }>(`/api/listings/${listingId}/slots?date=${date}`, { auth: false })
+      .then((data) => setSlotData({ key: slotKey, slots: data.slots || [] }))
+      .catch(() => setSlotData({ key: slotKey, slots: [] }));
+  }, [slotKey, listingId, date]);
 
   const openBookingModal = async (service: Category) => {
     const current = getStoredUser();
@@ -155,6 +172,13 @@ export default function ServicesPage() {
       const err = e as ApiError;
       if (err.status === 401) {
         router.push("/login");
+        return;
+      }
+      if (err.code === "SLOT_UNAVAILABLE") {
+        // Someone took the time first: show the up-to-date free times.
+        setBookingError(t.book.slotTaken);
+        setTime("");
+        setSlotsVersion((v) => v + 1);
         return;
       }
       setBookingError(err.message);
@@ -304,15 +328,41 @@ export default function ServicesPage() {
               {selectedProvider && (
                 <div className="space-y-4 animate-in fade-in slide-in-from-top-4">
                   <Label className="text-base font-semibold">{t.servicesExtra.bookingDetailsLabel}</Label>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="date">{t.servicesExtra.date}</Label>
-                      <Input id="date" type="date" min={todayString()} value={date} onChange={e => setDate(e.target.value)} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="time">{t.servicesExtra.time}</Label>
-                      <Input id="time" type="time" value={time} onChange={e => setTime(e.target.value)} />
-                    </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="date">{t.servicesExtra.date}</Label>
+                    <Input id="date" type="date" min={todayString()} value={date} onChange={e => { setDate(e.target.value); setTime(""); }} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>{t.book.chooseTime}</Label>
+                    {!date ? (
+                      <p className="text-sm text-slate-500">{t.book.pickDateFirst}</p>
+                    ) : slotsLoading ? (
+                      <p className="text-sm text-slate-500">{t.book.loadingSlots}</p>
+                    ) : !slots || !slots.some((s) => s.available) ? (
+                      <p className="text-sm text-slate-500">{t.book.noSlots}</p>
+                    ) : (
+                      <div className="grid grid-cols-3 gap-2 sm:grid-cols-5" role="radiogroup" aria-label={t.book.chooseTime}>
+                        {slots.map((s) => (
+                          <button
+                            key={s.time}
+                            type="button"
+                            role="radio"
+                            aria-checked={time === s.time}
+                            disabled={!s.available}
+                            onClick={() => setTime(s.time)}
+                            className={`rounded-lg border px-2 py-2 text-sm font-medium transition-colors ${
+                              time === s.time
+                                ? "border-teal-600 bg-teal-600 text-white"
+                                : s.available
+                                  ? "border-slate-200 bg-white text-slate-700 hover:border-teal-400 hover:bg-teal-50"
+                                  : "cursor-not-allowed border-slate-100 bg-slate-50 text-slate-300 line-through"
+                            }`}
+                          >
+                            {i.num(s.time)}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="address">{t.servicesExtra.serviceAddress}</Label>
@@ -322,6 +372,11 @@ export default function ServicesPage() {
                     <Label htmlFor="notes">{t.flow.notes}</Label>
                     <Input id="notes" placeholder={t.flow.notesPlaceholder} value={notes} maxLength={1000} onChange={e => setNotes(e.target.value)} />
                   </div>
+                  {policy && (
+                    <p className="text-xs text-slate-500">
+                      {t.book.policyNote.replace("{hours}", i.num(policy.freeCancelHours)).replace("{percent}", i.num(policy.lateCancelRefundPercent))}
+                    </p>
+                  )}
                 </div>
               )}
 
