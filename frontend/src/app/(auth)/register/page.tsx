@@ -89,7 +89,7 @@ export default function RegisterPage() {
             </Button>
             <div className="text-center text-sm">
               {t.register.hasAccount}{" "}
-              <Link href="/login" className="font-medium text-blue-600 hover:underline">
+              <Link href="/login" className="font-medium text-teal-600 hover:underline">
                 {t.register.loginLink}
               </Link>
             </div>

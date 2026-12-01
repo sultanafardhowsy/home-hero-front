@@ -92,7 +92,7 @@ export default function LoginPage() {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label htmlFor="password">{t.login.password}</Label>
-                <Link href="#" className="text-sm font-medium text-blue-600 hover:underline">
+                <Link href="#" className="text-sm font-medium text-teal-600 hover:underline">
                   {t.login.forgotPassword}
                 </Link>
               </div>
@@ -111,7 +111,7 @@ export default function LoginPage() {
             </Button>
             <div className="text-center text-sm">
               {t.login.noAccount}{" "}
-              <Link href="/register" className="font-medium text-blue-600 hover:underline">
+              <Link href="/register" className="font-medium text-teal-600 hover:underline">
                 {t.login.signUpLink}
               </Link>
             </div>

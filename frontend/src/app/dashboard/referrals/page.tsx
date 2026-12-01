@@ -43,10 +43,10 @@ export default function ReferralsDashboard() {
         <Card className="shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">{t.referrals.loyaltyPoints}</CardTitle>
-            <div className="p-2 rounded-lg bg-blue-50"><Star className="h-4 w-4 text-blue-600" /></div>
+            <div className="p-2 rounded-lg bg-teal-50"><Star className="h-4 w-4 text-teal-600" /></div>
           </CardHeader>
           <CardContent>
-            <div className="text-4xl font-extrabold text-blue-600">450 pts</div>
+            <div className="text-4xl font-extrabold text-teal-600">450 pts</div>
             <p className="text-sm mt-2 text-slate-500">{t.referrals.pointsUntil}</p>
           </CardContent>
         </Card>
@@ -65,10 +65,10 @@ export default function ReferralsDashboard() {
         <Card className="shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">{t.servicesExtra.rewardsEarned}</CardTitle>
-            <div className="p-2 rounded-lg bg-amber-50"><Gift className="h-4 w-4 text-amber-600" /></div>
+            <div className="p-2 rounded-lg bg-emerald-50"><Gift className="h-4 w-4 text-emerald-600" /></div>
           </CardHeader>
           <CardContent>
-            <div className="text-4xl font-extrabold text-amber-600">$30</div>
+            <div className="text-4xl font-extrabold text-emerald-600">$30</div>
             <p className="text-sm mt-2 text-slate-500">{t.servicesExtra.redeemed}</p>
           </CardContent>
         </Card>

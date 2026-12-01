@@ -298,7 +298,7 @@ function ProviderDashboardContent() {
     switch (b.status) {
       case "Accepted":
         return (
-          <span className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-2 text-xs font-medium text-blue-700 dark:bg-blue-500/10 dark:text-blue-300">
+          <span className="inline-flex items-center gap-1.5 rounded-lg bg-teal-50 px-3 py-2 text-xs font-medium text-teal-700 dark:bg-teal-500/10 dark:text-teal-300">
             <Hourglass className="h-3.5 w-3.5" /> {t.flow.awaitingPayment}
           </span>
         );
@@ -517,7 +517,7 @@ function ProviderDashboardContent() {
           title="Incoming Requests"
           action={
             pendingBookings.length > 0 ? (
-              <span className="rounded-full bg-amber-500 px-2.5 py-0.5 text-xs font-bold text-white">{pendingBookings.length}</span>
+              <span className="rounded-full bg-teal-600 px-2.5 py-0.5 text-xs font-bold text-white">{pendingBookings.length}</span>
             ) : undefined
           }
           bodyClassName="p-0"

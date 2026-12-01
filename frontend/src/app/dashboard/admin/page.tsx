@@ -147,7 +147,7 @@ export default function AdminDashboard() {
               <SplitBar
                 parts={[
                   { label: t.flow.commission, value: stats.commissionRevenue, display: money(stats.commissionRevenue), color: "bg-emerald-500" },
-                  { label: t.flow.subscriptions, value: stats.subscriptionRevenue, display: money(stats.subscriptionRevenue), color: "bg-sky-500" },
+                  { label: t.flow.subscriptions, value: stats.subscriptionRevenue, display: money(stats.subscriptionRevenue), color: "bg-teal-500" },
                 ]}
               />
             </Panel>
@@ -159,7 +159,7 @@ export default function AdminDashboard() {
             >
               <SplitBar
                 parts={[
-                  { label: t.adminDash.activeBookings, value: stats.activeBookings, display: String(stats.activeBookings), color: "bg-blue-500" },
+                  { label: t.adminDash.activeBookings, value: stats.activeBookings, display: String(stats.activeBookings), color: "bg-teal-500" },
                   { label: t.adminDash.completedBookings, value: stats.completedBookings, display: String(stats.completedBookings), color: "bg-emerald-500" },
                   { label: t.adminDash.cancelledBookings, value: stats.cancelledBookings, display: String(stats.cancelledBookings), color: "bg-rose-500" },
                 ]}

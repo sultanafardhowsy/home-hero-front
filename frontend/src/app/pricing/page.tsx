@@ -67,7 +67,7 @@ function PricingContent() {
         </div>
 
         {(error || canceled) && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 text-center">
+          <div className="rounded-lg border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900 text-center">
             {error || t.flow.paymentCanceled}
           </div>
         )}
@@ -79,7 +79,7 @@ function PricingContent() {
             return (
               <Card
                 key={p.key}
-                className={`flex flex-col ${p.highlight ? "border-amber-500 border-2 shadow-lg" : ""}`}
+                className={`flex flex-col ${p.highlight ? "border-teal-500 border-2 shadow-lg" : ""}`}
               >
                 <CardHeader>
                   <CardTitle className="text-2xl">{planData.name}</CardTitle>
@@ -96,7 +96,7 @@ function PricingContent() {
                   <ul className="space-y-3">
                     {planData.features.map((feature, i) => (
                       <li key={i} className="flex items-center text-sm text-slate-700">
-                        <span className="mr-2 text-green-500">✓</span> {feature}
+                        <span className="mr-2 text-teal-500">✓</span> {feature}
                       </li>
                     ))}
                   </ul>
@@ -113,7 +113,7 @@ function PricingContent() {
                     </Button>
                   ) : (
                     <Button
-                      className="w-full bg-amber-500 hover:bg-amber-600 text-white"
+                      className="w-full bg-teal-500 hover:bg-teal-600 text-white"
                       onClick={handleUpgrade}
                       disabled={loading}
                     >

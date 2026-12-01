@@ -77,7 +77,7 @@ export function BannerBadge({ children, tone = "light" }: { children: React.Reac
   const tones = {
     light: "bg-white/15 text-white ring-white/25",
     gold: "bg-amber-300 text-amber-950 ring-amber-200",
-    sky: "bg-sky-200 text-sky-950 ring-sky-100",
+    sky: "bg-white text-teal-800 ring-white",
   };
   return (
     <span className={cx("inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ring-1", tones[tone])}>
@@ -119,14 +119,16 @@ export function BannerButton({
   );
 }
 
+// Every decorative tone uses the homepage palette (teal / emerald / cyan shades),
+// so cards look like the homepage's tinted service tiles. Rose stays for cancellations.
 const TONES = {
   teal: { tile: "bg-teal-50 text-teal-600 dark:bg-teal-500/15 dark:text-teal-300", bar: "from-teal-400 to-teal-600" },
-  amber: { tile: "bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300", bar: "from-amber-300 to-amber-500" },
-  blue: { tile: "bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300", bar: "from-blue-400 to-blue-600" },
   emerald: { tile: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300", bar: "from-emerald-400 to-emerald-600" },
-  violet: { tile: "bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300", bar: "from-violet-400 to-violet-600" },
+  blue: { tile: "bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-200", bar: "from-teal-500 to-teal-700" },
+  violet: { tile: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-200", bar: "from-emerald-500 to-teal-600" },
+  amber: { tile: "bg-teal-50 text-teal-600 dark:bg-teal-500/15 dark:text-teal-300", bar: "from-teal-300 to-emerald-500" },
+  sky: { tile: "bg-cyan-50 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300", bar: "from-cyan-400 to-teal-500" },
   rose: { tile: "bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300", bar: "from-rose-400 to-rose-600" },
-  sky: { tile: "bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300", bar: "from-sky-400 to-sky-600" },
   slate: { tile: "bg-slate-100 text-slate-600 dark:bg-slate-500/15 dark:text-slate-300", bar: "from-slate-300 to-slate-500" },
 } as const;
 
@@ -205,10 +207,10 @@ export function Panel({
 
 const STATUS_PILL: Record<BookingStatus, { cls: string; dot: string }> = {
   Pending: { cls: "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30", dot: "bg-amber-500" },
-  Accepted: { cls: "bg-blue-50 text-blue-700 ring-blue-200 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-500/30", dot: "bg-blue-500" },
-  Paid: { cls: "bg-purple-50 text-purple-700 ring-purple-200 dark:bg-purple-500/10 dark:text-purple-300 dark:ring-purple-500/30", dot: "bg-purple-500" },
-  "On the Way": { cls: "bg-indigo-50 text-indigo-700 ring-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-500/30", dot: "bg-indigo-500 animate-pulse" },
-  "In Progress": { cls: "bg-violet-50 text-violet-700 ring-violet-200 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-500/30", dot: "bg-violet-500 animate-pulse" },
+  Accepted: { cls: "bg-teal-50 text-teal-700 ring-teal-200 dark:bg-teal-500/10 dark:text-teal-300 dark:ring-teal-500/30", dot: "bg-teal-500" },
+  Paid: { cls: "bg-cyan-50 text-cyan-700 ring-cyan-200 dark:bg-cyan-500/10 dark:text-cyan-300 dark:ring-cyan-500/30", dot: "bg-cyan-500" },
+  "On the Way": { cls: "bg-teal-50 text-teal-800 ring-teal-300 dark:bg-teal-500/10 dark:text-teal-200 dark:ring-teal-500/40", dot: "bg-teal-500 animate-pulse" },
+  "In Progress": { cls: "bg-cyan-50 text-cyan-800 ring-cyan-300 dark:bg-cyan-500/10 dark:text-cyan-200 dark:ring-cyan-500/40", dot: "bg-cyan-500 animate-pulse" },
   Completed: { cls: "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30", dot: "bg-emerald-500" },
   Cancelled: { cls: "bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/30", dot: "bg-rose-500" },
 };
@@ -250,7 +252,7 @@ export type NoticeKind = "info" | "success" | "error";
 
 export function Notice({ kind, text, onClose }: { kind: NoticeKind; text: string; onClose?: () => void }) {
   const styles = {
-    info: "bg-blue-50 text-blue-800 ring-blue-200 dark:bg-blue-500/10 dark:text-blue-200 dark:ring-blue-500/30",
+    info: "bg-teal-50 text-teal-800 ring-teal-200 dark:bg-teal-500/10 dark:text-teal-200 dark:ring-teal-500/30",
     success: "bg-emerald-50 text-emerald-800 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-200 dark:ring-emerald-500/30",
     error: "bg-rose-50 text-rose-800 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-200 dark:ring-rose-500/30",
   };

@@ -107,7 +107,7 @@ export default function AdminTools() {
 
   const roleStyle: Record<AdminUser["role"], string> = {
     customer: "bg-slate-100 text-slate-700 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700",
-    provider: "bg-violet-50 text-violet-700 ring-violet-200 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-500/30",
+    provider: "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30",
     admin: "bg-teal-50 text-teal-700 ring-teal-200 dark:bg-teal-500/10 dark:text-teal-300 dark:ring-teal-500/30",
   };
   const field =
@@ -160,7 +160,7 @@ export default function AdminTools() {
                     </span>
                   )}
                   {u.provider?.verified && (
-                    <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 bg-sky-50 text-sky-700 ring-sky-200 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-500/30">
+                    <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 bg-teal-50 text-teal-700 ring-teal-200 dark:bg-teal-500/10 dark:text-teal-300 dark:ring-teal-500/30">
                       <BadgeCheck className="h-3 w-3" /> {t.flow.verified}
                     </span>
                   )}
@@ -194,7 +194,7 @@ export default function AdminTools() {
         title={t.flow.pendingPayouts}
         action={
           payouts.total > 0 ? (
-            <span className="rounded-full bg-amber-500 px-2.5 py-0.5 text-xs font-bold text-white">{money(payouts.total, { cents: true })}</span>
+            <span className="rounded-full bg-teal-600 px-2.5 py-0.5 text-xs font-bold text-white">{money(payouts.total, { cents: true })}</span>
           ) : undefined
         }
         bodyClassName="p-0"

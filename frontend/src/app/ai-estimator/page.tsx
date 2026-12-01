@@ -63,7 +63,7 @@ export default function AIEstimatorPage() {
       <Card className="w-full max-w-3xl">
         <CardHeader>
           <CardTitle className="text-3xl font-bold flex items-center gap-2">
-            <DollarSign className="h-8 w-8 text-blue-600" />
+            <DollarSign className="h-8 w-8 text-teal-600" />
             {t.aiEstimator.title}
           </CardTitle>
           <CardDescription className="text-lg">
@@ -98,7 +98,7 @@ export default function AIEstimatorPage() {
 
           {estimateData && (
             <div className="mt-8 space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-              <div className="p-6 bg-blue-50/50 rounded-xl border border-blue-100 shadow-sm">
+              <div className="p-6 bg-teal-50/50 rounded-xl border border-teal-100 shadow-sm">
                 <div className="flex justify-between items-start mb-4">
                   <div>
                     <h3 className="text-xl font-bold text-slate-900">{estimateData.service || "Repair Service"}</h3>
@@ -106,7 +106,7 @@ export default function AIEstimatorPage() {
                   </div>
                   {estimateData.estimated_cost_range && (
                     <div className="text-right">
-                      <div className="text-2xl font-bold text-blue-700">
+                      <div className="text-2xl font-bold text-teal-700">
                         {money(estimateData.estimated_cost_range.low_end)} - {money(estimateData.estimated_cost_range.high_end)}
                       </div>
                       <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -132,7 +132,7 @@ export default function AIEstimatorPage() {
                 <Card className="shadow-none border-slate-200">
                   <CardHeader className="pb-3">
                     <CardTitle className="text-lg flex items-center gap-2">
-                      <Wrench className="h-5 w-5 text-indigo-500" />
+                      <Wrench className="h-5 w-5 text-teal-500" />
                       {t.aiEstimator.breakdown}
                     </CardTitle>
                   </CardHeader>

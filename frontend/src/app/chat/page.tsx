@@ -78,7 +78,7 @@ function ChatContent() {
               <div
                 key={msg._id}
                 className={`p-3 rounded-lg max-w-[80%] ${String(msg.sender) === userId
-                  ? "bg-blue-600 text-white ml-auto"
+                  ? "bg-teal-600 text-white ml-auto"
                   : "bg-slate-200 text-slate-900 mr-auto"
                 }`}
               >

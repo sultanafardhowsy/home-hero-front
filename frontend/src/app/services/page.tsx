@@ -242,19 +242,25 @@ export default function ServicesPage() {
                 </Card>
               ))
             : services.map((service) => (
-                <Card key={service._id} className="hover:shadow-lg transition-shadow relative overflow-hidden">
-                  <CardHeader className="text-center pb-2">
-                    <div className="text-6xl mb-4">{service.image}</div>
-                    <CardTitle>{service.name}</CardTitle>
-                  </CardHeader>
-                  <CardContent className="text-center">
-                    <Badge variant="outline" className="text-muted-foreground mb-3">{service.category}</Badge>
-                    <p className="text-sm text-slate-600 line-clamp-2">{service.description}</p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button className="w-full" onClick={() => openBookingModal(service)}>{t.services.bookNow}</Button>
-                  </CardFooter>
-                </Card>
+                // Same look as the homepage's "Popular Services" cards.
+                <div
+                  key={service._id}
+                  className="group flex flex-col items-center rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm transition-all hover:border-teal-200 hover:shadow-xl"
+                >
+                  <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-2xl bg-teal-50 text-4xl shadow-sm transition-colors group-hover:bg-teal-600">
+                    {service.image}
+                  </div>
+                  <h3 className="mb-2 text-2xl font-bold text-slate-900">{service.name}</h3>
+                  <span className="mb-3 rounded-full bg-teal-50 px-3 py-0.5 text-xs font-medium text-teal-700">{service.category}</span>
+                  <p className="mb-6 line-clamp-2 text-slate-600">{service.description}</p>
+                  <button
+                    type="button"
+                    onClick={() => openBookingModal(service)}
+                    className="mt-auto rounded-lg px-4 py-2 font-semibold text-teal-600 transition-colors hover:bg-teal-50 group-hover:bg-teal-50"
+                  >
+                    {t.services.bookNow} &rarr;
+                  </button>
+                </div>
               ))}
         </div>
       </div>
@@ -282,13 +288,13 @@ export default function ServicesPage() {
                         type="button"
                         key={p._id}
                         onClick={() => setSelectedProvider(p)}
-                        className={`p-4 border rounded-lg text-left transition-colors flex justify-between items-center ${selectedProvider?._id === p._id ? 'border-blue-600 bg-blue-50' : 'bg-white hover:border-slate-300'}`}
+                        className={`p-4 border rounded-lg text-left transition-colors flex justify-between items-center ${selectedProvider?._id === p._id ? 'border-teal-600 bg-teal-50' : 'bg-white hover:border-slate-300'}`}
                       >
                         <div>
                           <p className="font-semibold text-slate-900 flex items-center gap-2">
                             {p.businessName}
                             {p.plan === "pro" && <Badge className="bg-amber-100 text-amber-800 border-amber-200">PRO</Badge>}
-                            {p.verified && <Badge className="bg-sky-100 text-sky-800 border-sky-200">✓ {t.flow.verified}</Badge>}
+                            {p.verified && <Badge className="bg-teal-100 text-teal-800 border-teal-200">✓ {t.flow.verified}</Badge>}
                           </p>
                           <p className="text-sm text-slate-500">
                             ⭐ {(p.rating || 0).toFixed(1)}{p.reviewCount ? ` (${p.reviewCount} ${t.flow.reviews})` : ""}

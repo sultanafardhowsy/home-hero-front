@@ -52,7 +52,7 @@ export default function AIChatBot() {
 
   return (
     <Card className="fixed bottom-6 right-6 w-80 shadow-2xl z-50 flex flex-col h-[500px]">
-      <CardHeader className="bg-blue-600 text-white rounded-t-lg flex flex-row justify-between items-center py-3">
+      <CardHeader className="bg-teal-600 text-white rounded-t-lg flex flex-row justify-between items-center py-3">
         <CardTitle className="text-sm font-bold">HomeHero Assistant</CardTitle>
         <button onClick={() => setIsOpen(false)} className="text-white hover:text-gray-200 font-bold">✕</button>
       </CardHeader>
@@ -60,7 +60,7 @@ export default function AIChatBot() {
         {messages.map((msg, index) => (
           <div 
             key={index} 
-            className={`p-3 rounded-lg text-sm max-w-[85%] ${msg.role === 'user' ? 'bg-blue-100 text-blue-900 ml-auto' : 'bg-slate-100 text-slate-800 mr-auto'}`}
+            className={`p-3 rounded-lg text-sm max-w-[85%] ${msg.role === 'user' ? 'bg-teal-100 text-teal-900 ml-auto' : 'bg-slate-100 text-slate-800 mr-auto'}`}
           >
             {msg.content}
           </div>
