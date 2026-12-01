@@ -1,0 +1,8 @@
+# Dependencies are installed by npm; never commit them.
+node_modules/
+
+# Build output and local settings
+.next/
+.vercel/
+.env
+.env*.local
