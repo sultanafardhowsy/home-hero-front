@@ -11,28 +11,7 @@ import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/components/language-provider";
 import { useMoney } from "@/lib/money";
 import { useI18n } from "@/lib/i18n";
-import { ApiError, apiFetch, getStoredUser, StoredUser } from "@/lib/api";
-
-interface Service {
-  _id: string;
-  name: string;
-  category: string;
-  description: string;
-  image: string;
-}
-
-interface Provider {
-  _id: string;
-  user: { _id: string; name: string };
-  businessName: string;
-  pricing: number;
-  rating: number;
-  reviewCount?: number;
-  serviceArea?: string;
-  experience?: string;
-  plan?: "free" | "pro";
-  verified?: boolean;
-}
+import { ApiError, apiFetch, getStoredUser, StoredUser, Category, Listing, ListingProvider } from "@/lib/api";
 
 const todayString = () => {
   const d = new Date();
@@ -45,15 +24,15 @@ export default function ServicesPage() {
   const { money } = useMoney();
   const i = useI18n();
   const [user, setUser] = useState<StoredUser | null>(null);
-  const [services, setServices] = useState<Service[]>([]);
+  const [services, setServices] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   // Booking Modal State
-  const [selectedService, setSelectedService] = useState<Service | null>(null);
-  const [providers, setProviders] = useState<Provider[]>([]);
+  const [selectedService, setSelectedService] = useState<Category | null>(null);
+  const [providers, setProviders] = useState<Listing[]>([]); // the providers' own services in this category
   const [loadingProviders, setLoadingProviders] = useState(false);
-  const [selectedProvider, setSelectedProvider] = useState<Provider | null>(null);
+  const [selectedProvider, setSelectedProvider] = useState<Listing | null>(null);
 
   // Booking Form State
   const [date, setDate] = useState("");
@@ -80,13 +59,13 @@ export default function ServicesPage() {
 
     setAddLoading(true);
     try {
-      await apiFetch("/api/services", {
+      await apiFetch("/api/categories", {
         method: "POST",
         body: {
+          key: newServiceCategory,
           name: newServiceName,
-          category: newServiceCategory,
           description: newServiceDescription,
-          image: newServiceImage || "🛠️",
+          icon: newServiceImage || "🛠️",
         },
       });
       setIsAddModalOpen(false);
@@ -107,7 +86,7 @@ export default function ServicesPage() {
     setLoading(true);
     setError(null);
     try {
-      const data = await apiFetch<Service[]>("/api/services", { auth: false });
+      const data = await apiFetch<Category[]>("/api/categories", { auth: false });
       setServices(Array.isArray(data) ? data : []);
     } catch (e) {
       const err = e as ApiError;
@@ -122,7 +101,7 @@ export default function ServicesPage() {
     fetchServices();
   }, []);
 
-  const openBookingModal = async (service: Service) => {
+  const openBookingModal = async (service: Category) => {
     const current = getStoredUser();
     if (!current) {
       router.push("/login");
@@ -138,8 +117,8 @@ export default function ServicesPage() {
     setLoadingProviders(true);
     try {
       // Only providers who actually offer this service can be booked for it.
-      const data = await apiFetch<Provider[]>(`/api/services/${service._id}/providers`, { auth: false });
-      setProviders(Array.isArray(data) ? data : []);
+      const data = await apiFetch<{ listings: Listing[] }>(`/api/listings?category=${service._id}&sort=rating&limit=50`, { auth: false });
+      setProviders(data.listings || []);
     } catch (err) {
       console.error("Failed to load providers:", err);
       setProviders([]);
@@ -162,8 +141,7 @@ export default function ServicesPage() {
       await apiFetch("/api/bookings", {
         method: "POST",
         body: {
-          providerId: selectedProvider._id,
-          serviceId: selectedService._id,
+          listingId: selectedProvider._id,
           date,
           time,
           address,
@@ -250,11 +228,11 @@ export default function ServicesPage() {
                   className="group flex flex-col items-center rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm transition-all hover:border-teal-200 hover:shadow-xl"
                 >
                   <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-2xl bg-teal-50 text-4xl shadow-sm transition-colors group-hover:bg-teal-600">
-                    {service.image}
+                    {service.icon}
                   </div>
-                  <h3 className="mb-2 text-2xl font-bold text-slate-900">{i.serviceName(service.name)}</h3>
-                  <span className="mb-3 rounded-full bg-teal-50 px-3 py-0.5 text-xs font-medium text-teal-700">{i.category(service.category)}</span>
-                  <p className="mb-6 line-clamp-2 text-slate-600">{i.serviceDescription(service.name, service.description)}</p>
+                  <h3 className="mb-2 text-2xl font-bold text-slate-900">{i.categoryName(service)}</h3>
+                  <span className="mb-3 rounded-full bg-teal-50 px-3 py-0.5 text-xs font-medium text-teal-700">{i.num(service.listingCount || 0)} {service.listingCount === 1 ? t.svc.serviceOne : t.svc.services}</span>
+                  <p className="mb-6 line-clamp-2 text-slate-600">{i.categoryDescription(service)}</p>
                   <button
                     type="button"
                     onClick={() => openBookingModal(service)}
@@ -272,7 +250,7 @@ export default function ServicesPage() {
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <Card className="w-full max-w-xl max-h-[90vh] overflow-y-auto">
             <CardHeader>
-              <CardTitle>{t.services.bookNow}: {i.serviceName(selectedService.name)}</CardTitle>
+              <CardTitle>{t.services.bookNow}: {i.categoryName(selectedService)}</CardTitle>
               <p className="text-sm text-muted-foreground">{t.flow.payAfterAccept}</p>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -282,33 +260,43 @@ export default function ServicesPage() {
                 {loadingProviders ? (
                   <p className="text-sm text-slate-500">{t.servicesExtra.findingProviders}</p>
                 ) : providers.length === 0 ? (
-                  <p className="text-sm text-red-500">{t.servicesExtra.noProviders}</p>
+                  <p className="text-sm text-slate-500">{t.svc.noListings}</p>
                 ) : (
                   <div className="grid gap-3">
-                    {providers.map(p => (
-                      <button
-                        type="button"
-                        key={p._id}
-                        onClick={() => setSelectedProvider(p)}
-                        className={`p-4 border rounded-lg text-left transition-colors flex justify-between items-center ${selectedProvider?._id === p._id ? 'border-teal-600 bg-teal-50' : 'bg-white hover:border-slate-300'}`}
-                      >
-                        <div>
-                          <p className="font-semibold text-slate-900 flex items-center gap-2">
-                            {p.businessName}
-                            {p.plan === "pro" && <Badge className="bg-amber-100 text-amber-800 border-amber-200">PRO</Badge>}
-                            {p.verified && <Badge className="bg-teal-100 text-teal-800 border-teal-200">✓ {t.flow.verified}</Badge>}
-                          </p>
-                          <p className="text-sm text-slate-500">
-                            ⭐ {i.num((p.rating || 0).toFixed(1))}{p.reviewCount ? ` (${i.num(p.reviewCount)} ${t.flow.reviews})` : ""}
-                            {p.experience ? ` · ${p.experience}` : ""}
-                          </p>
-                          {p.serviceArea && <p className="text-xs text-slate-500">📍 {p.serviceArea}</p>}
-                        </div>
-                        <div className="font-bold text-slate-900 whitespace-nowrap">
-                          {money(p.pricing)}{t.flow.perHour}
-                        </div>
-                      </button>
-                    ))}
+                    {providers.map((l) => {
+                      const p = l.provider as ListingProvider;
+                      return (
+                        <button
+                          type="button"
+                          key={l._id}
+                          onClick={() => setSelectedProvider(l)}
+                          className={`p-3 border rounded-xl text-left transition-colors flex gap-3 items-center ${selectedProvider?._id === l._id ? 'border-teal-600 bg-teal-50' : 'bg-white hover:border-slate-300'}`}
+                        >
+                          {l.images[0] ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={l.images[0]} alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" />
+                          ) : (
+                            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-2xl">{l.category?.icon || "🛠️"}</div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p className="font-semibold text-slate-900 truncate">{l.title}</p>
+                            <p className="text-sm text-slate-600 flex flex-wrap items-center gap-1.5">
+                              {p.businessName}
+                              {p.plan && p.plan !== "free" && <Badge className="bg-amber-100 text-amber-800 border-amber-200">PRO</Badge>}
+                              {p.verified && <Badge className="bg-teal-100 text-teal-800 border-teal-200">✓ {t.flow.verified}</Badge>}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              ⭐ {i.num((p.rating || 0).toFixed(1))}{p.reviewCount ? ` (${i.num(p.reviewCount)} ${t.flow.reviews})` : ""}
+                              {(l.serviceArea || p.serviceArea) && ` · 📍 ${l.serviceArea || p.serviceArea}`}
+                            </p>
+                          </div>
+                          <div className="text-right font-bold text-slate-900 whitespace-nowrap">
+                            {money(l.price)}
+                            <span className="block text-xs font-normal text-slate-500">{l.priceUnit === "job" ? t.svc.perJob : t.svc.perHour}</span>
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>

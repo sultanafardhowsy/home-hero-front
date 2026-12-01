@@ -29,7 +29,8 @@ interface AdminStats {
   recentBookings: {
     _id: string;
     customer: { name: string; email: string } | null;
-    service: { name: string } | null;
+    service?: { name: string } | null;
+    snapshot?: { title?: string };
     status: BookingStatus;
     price?: number;
     date: string;
@@ -191,7 +192,7 @@ export default function AdminDashboard() {
                           <div className="font-medium text-slate-900 dark:text-white">{booking.customer?.name ?? "—"}</div>
                           <div className="text-xs text-slate-500 dark:text-slate-400">{booking.customer?.email ?? ""}</div>
                         </td>
-                        <td className="px-5 py-3 text-slate-700 dark:text-slate-300">{i.serviceName(booking.service?.name) || "—"}</td>
+                        <td className="px-5 py-3 text-slate-700 dark:text-slate-300">{booking.snapshot?.title || i.serviceName(booking.service?.name) || "—"}</td>
                         <td className="px-5 py-3 text-slate-700 dark:text-slate-300">{i.date(booking.date)}</td>
                         <td className="px-5 py-3 font-semibold text-slate-900 dark:text-white">
                           {booking.price != null ? money(booking.price) : "—"}

@@ -26,7 +26,10 @@ interface Booking {
   cancelledBy?: string;
   refundedAt?: string;
   reviewed?: boolean;
-  service?: { name: string; image?: string };
+  service?: { name: string; image?: string }; // bookings made before services were provider-owned
+  snapshot?: { title?: string };
+  category?: { icon?: string };
+  listing?: { images?: string[] };
   provider?: { businessName: string; rating?: number };
 }
 
@@ -252,10 +255,15 @@ function DashboardContent() {
               {bookings.map((booking) => (
                 <li key={booking._id} className="p-5 transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-                    <Tile>{booking.service?.image || "🛠️"}</Tile>
+                    {booking.listing?.images?.[0] ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={booking.listing.images[0]} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
+                    ) : (
+                      <Tile>{booking.category?.icon || booking.service?.image || "🛠️"}</Tile>
+                    )}
                     <div className="min-w-0 flex-1 space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-semibold text-slate-900 dark:text-white">{i.serviceName(booking.service?.name) || "Home Service"}</h3>
+                        <h3 className="font-semibold text-slate-900 dark:text-white">{booking.snapshot?.title || i.serviceName(booking.service?.name) || "Home Service"}</h3>
                         <StatusPill status={booking.status} label={t.flow.status[booking.status]} />
                       </div>
                       <p className="text-sm text-slate-600 dark:text-slate-300">

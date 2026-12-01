@@ -82,6 +82,27 @@ const MESSAGES_BN: Record<string, string> = {
   "Booking cancelled, but the refund failed. Refund it from the Stripe dashboard.": "বুকিং বাতিল হয়েছে, কিন্তু রিফান্ড ব্যর্থ হয়েছে। Stripe ড্যাশবোর্ড থেকে রিফান্ড করুন।",
   "Request failed": "অনুরোধ ব্যর্থ হয়েছে",
   "You are not part of this booking": "আপনি এই বুকিংয়ের অংশ নন",
+  "Choose a category": "একটি বিভাগ বেছে নিন",
+  "Category not found": "বিভাগ পাওয়া যায়নি",
+  "Title is required": "সেবার নাম দিতে হবে",
+  "Price must be a positive number": "মূল্য একটি ধনাত্মক সংখ্যা হতে হবে",
+  "Price unit must be hour or job": "মূল্যের একক ঘণ্টা বা কাজ হতে হবে",
+  "Status must be active or paused": "অবস্থা সক্রিয় বা বিরতি হতে হবে",
+  "This service has open bookings. Pause it instead, or finish those bookings first.": "এই সেবার চলমান বুকিং আছে। মুছে না ফেলে বিরতি দিন, অথবা আগে সেই বুকিংগুলো শেষ করুন।",
+  "This service was blocked by an admin. Contact support.": "এই সেবাটি অ্যাডমিন বন্ধ করেছেন। সহায়তা দলের সাথে যোগাযোগ করুন।",
+  "A service can have at most 5 photos": "একটি সেবায় সর্বোচ্চ ৫টি ছবি রাখা যায়",
+  "Photos must be 2 MB or smaller.": "ছবির আকার ২ MB-এর বেশি হতে পারবে না।",
+  "Only JPG, PNG or WebP photos are allowed.": "শুধু JPG, PNG বা WebP ছবি দেওয়া যাবে।",
+  "Photo uploads are not set up yet.": "ছবি আপলোড এখনো চালু হয়নি।",
+  "Choose a photo to upload.": "আপলোড করার জন্য একটি ছবি বেছে নিন।",
+  "Upload one photo at a time.": "একবারে একটি ছবি আপলোড করুন।",
+  "Photo not found": "ছবি পাওয়া যায়নি",
+  "You can have at most 50 services": "সর্বোচ্চ ৫০টি সেবা রাখা যায়",
+  "Choose a service to book": "বুক করার জন্য একটি সেবা বেছে নিন",
+  "Choose a paid plan": "একটি পেইড প্ল্যান বেছে নিন",
+  "This plan is not available for purchase yet.": "এই প্ল্যান এখনো কেনা যাচ্ছে না।",
+  "You already have a subscription. Use Manage billing to change your plan.": "আপনার আগে থেকেই একটি সাবস্ক্রিপশন আছে। প্ল্যান বদলাতে বিলিং পরিচালনা ব্যবহার করুন।",
+  "A category with this key already exists": "এই কী দিয়ে একটি বিভাগ আগেই আছে",
 };
 
 const BN_DIGITS = "০১২৩৪৫৬৭৮৯";
@@ -101,6 +122,8 @@ export const translateServerMessage = (msg: string, language: string): string =>
   if (m) return `${STATUS_BN[m[1]!] || m[1]} বুকিং ${STATUS_BN[m[2]!] || m[2]} করা যায় না`;
   m = msg.match(/^This booking is (.+) and cannot be paid$/);
   if (m) return `এই বুকিংটি ${STATUS_BN[m[1]!] || m[1]}, তাই পেমেন্ট করা যাবে না`;
+  m = msg.match(/^Your plan allows (\d+) active service/);
+  if (m) return `আপনার প্ল্যানে ${bnDigits(m[1]!)}টি সক্রিয় সেবা রাখা যায়। আপগ্রেড করুন অথবা আগে অন্য একটি সেবায় বিরতি দিন।`;
   m = msg.match(/^The free plan includes (\d+) service/);
   if (m) return `ফ্রি প্ল্যানে ${bnDigits(m[1]!)}টি সেবা দেওয়া যায়। আরও সেবা দিতে প্রো-তে আপগ্রেড করুন।`;
   if (/^Please enter a /.test(msg)) return "অনুগ্রহ করে কিছু লিখুন।";
@@ -113,6 +136,13 @@ export const translateServerMessage = (msg: string, language: string): string =>
 interface NotificationText { type: string; title: string; body?: string }
 
 const usd = (s: string) => formatMoney(Number(s.replace(/,/g, "")), "bn");
+
+const planBody = (body: string) => {
+  if (/unlimited/.test(body)) return "এখন আপনি সীমাহীন সেবা দিতে পারবেন।";
+  const m = body.match(/up to (\d+) services\.(?: (\d+) paused)?/);
+  if (!m) return body;
+  return `এখন আপনি সর্বোচ্চ ${bnDigits(m[1]!)}টি সেবা দিতে পারবেন।${m[2] ? ` বিরতিতে থাকা ${bnDigits(m[2])}টি সেবা আবার চালু হয়েছে।` : ""}`;
+};
 
 /** Bangla title/body for the notifications the backend sends. */
 export const translateNotification = <T extends NotificationText>(n: T, language: string): T => {
@@ -132,7 +162,12 @@ export const translateNotification = <T extends NotificationText>(n: T, language
     case "Booking paid":
       m = body.match(/\$([\d.,]+).*\$([\d.,]+)/);
       return out("বুকিং পরিশোধিত", m ? `গ্রাহক ${usd(m[1]!)} পরিশোধ করেছেন। এই কাজে আপনার আয় ${usd(m[2]!)}।` : undefined);
-    case "Welcome to Pro!": return out("প্রো-তে স্বাগতম!", "এখন আপনি সীমাহীন সেবা দিতে পারবেন।");
+    case "Welcome to Pro!": return out("প্রো-তে স্বাগতম!", planBody(body));
+    case "Welcome to Business!": return out("বিজনেস প্ল্যানে স্বাগতম!", planBody(body));
+    case "Your paid plan has ended": {
+      m = body.match(/^(\d+) service/);
+      return out("আপনার পেইড প্ল্যান শেষ হয়েছে", m ? `আবার আপগ্রেড না করা পর্যন্ত ${bnDigits(m[1]!)}টি সেবা বিরতিতে থাকবে।` : "আপনি এখন ফ্রি প্ল্যানে আছেন।");
+    }
     case "Your Pro plan has ended": return out("আপনার প্রো প্ল্যান শেষ হয়েছে", "আবার আপগ্রেড না করা পর্যন্ত অতিরিক্ত সেবাগুলো লুকানো থাকবে।");
     case "Payout sent":
       m = body.match(/\$([\d.,]+)/);
@@ -182,7 +217,12 @@ export function useI18n() {
     serviceName: (name?: string) => (bn && name && SERVICES_BN[name]?.name) || name || "",
     serviceDescription: (name: string | undefined, description: string) =>
       (bn && name && SERVICES_BN[name]?.description) || description,
-    /** Bangla name for a provider skill / category. */
+    /** Display name for a category object (uses the Bangla name stored with it). */
+    categoryName: (c?: { key?: string; name: string; nameBn?: string } | null) =>
+      !c ? "" : bn ? c.nameBn || (c.key && CATEGORIES_BN[c.key]) || SERVICES_BN[c.name]?.name || c.name : c.name,
+    categoryDescription: (c?: { name: string; description?: string; descriptionBn?: string } | null) =>
+      !c ? "" : bn ? c.descriptionBn || SERVICES_BN[c.name]?.description || c.description || "" : c.description || "",
+    /** Bangla name for a provider skill / category key. */
     category: (c?: string) => (bn && c && CATEGORIES_BN[c]) || c || "",
     serverMessage: (msg: string) => translateServerMessage(msg, language),
     notification: <T extends NotificationText>(n: T) => translateNotification(n, language),

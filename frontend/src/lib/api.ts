@@ -130,3 +130,93 @@ export const STATUS_STYLES: Record<BookingStatus, string> = {
   Completed: "bg-green-50 text-green-700 border-green-300",
   Cancelled: "bg-red-50 text-red-700 border-red-300",
 };
+
+/** Uploads one file as multipart/form-data (e.g. a service photo). */
+export async function apiUpload<T = unknown>(path: string, file: File, field = "image"): Promise<T> {
+  const form = new FormData();
+  form.append(field, file);
+  const token = getStoredUser()?.token;
+  let res: Response;
+  try {
+    res = await fetch(apiUrl(path), {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: form,
+    });
+  } catch {
+    throw new ApiError(translateServerMessage("Cannot reach the server. Please make sure the backend is running.", currentLanguage()), 0);
+  }
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new ApiError(translateServerMessage(data?.message || "Request failed", currentLanguage()), res.status, data?.code);
+  }
+  return data as T;
+}
+
+// ---------- Marketplace types (Phase A) ----------
+
+export interface Category {
+  _id: string;
+  key: string;
+  name: string;
+  nameBn?: string;
+  description?: string;
+  descriptionBn?: string;
+  icon?: string;
+  listingCount?: number;
+}
+
+export interface ListingProvider {
+  _id: string;
+  businessName: string;
+  rating?: number;
+  reviewCount?: number;
+  serviceArea?: string;
+  plan?: string;
+  verified?: boolean;
+  user?: { name: string };
+}
+
+export type ListingStatus = "active" | "paused" | "draft" | "blocked";
+
+/** A service published by a provider. */
+export interface Listing {
+  _id: string;
+  provider: ListingProvider | string;
+  category: Category;
+  title: string;
+  description?: string;
+  price: number;
+  priceUnit: "hour" | "job";
+  images: string[];
+  serviceArea?: string;
+  status: ListingStatus;
+  pausedReason?: "provider" | "plan_limit" | "admin";
+}
+
+/** How many services the provider may have active on their plan. */
+export interface Entitlement {
+  plan: string;
+  planName: string;
+  limit: number | null; // null = unlimited
+  activeCount: number;
+  canActivateMore: boolean;
+}
+
+export interface Plan {
+  _id: string;
+  key: string;
+  name: string;
+  nameBn?: string;
+  priceMonthly: number;
+  serviceLimit: number | null;
+}
+
+/** What a booking was for, copied when it was made. */
+export interface BookingSnapshot {
+  title?: string;
+  categoryKey?: string;
+  categoryName?: string;
+  price?: number;
+  priceUnit?: "hour" | "job";
+}

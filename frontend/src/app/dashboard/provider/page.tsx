@@ -10,7 +10,8 @@ import {
 import { useLanguage } from "@/components/language-provider";
 import { useMoney } from "@/lib/money";
 import { useI18n } from "@/lib/i18n";
-import { REALTIME_ENABLED, ApiError, apiFetch, getStoredUser, StoredUser, BookingStatus } from "@/lib/api";
+import MyServices from "@/components/provider/MyServices";
+import { REALTIME_ENABLED, ApiError, apiFetch, getStoredUser, StoredUser, BookingStatus, BookingSnapshot, Entitlement } from "@/lib/api";
 import {
   BannerBadge, BannerButton, DashboardLoading, DashboardShell, EmptyState, HeroBanner, Meta, Notice, Panel,
   RowButton, StatCard, StatusPill, Tile, initialsOf,
@@ -26,22 +27,22 @@ interface Booking {
   price: number;
   providerEarnings?: number;
   cancelledBy?: string;
-  service?: { name: string; image?: string };
+  service?: { name: string; image?: string }; // bookings made before services were provider-owned
+  snapshot?: BookingSnapshot;
+  category?: { icon?: string };
+  listing?: { images?: string[] };
   customer?: { name: string; email: string; phone?: string };
 }
 
 interface ProviderProfile {
   _id: string;
   businessName: string;
-  skills: string[];
-  inactiveSkills?: string[];
-  pricing: number;
   experience?: string;
   serviceArea?: string;
   availability?: boolean;
   rating: number;
-  plan: "free" | "pro";
-  serviceLimit: number | null; // null = unlimited
+  plan: string;
+  entitlement: Entitlement;
   verified?: boolean;
   reviewCount?: number;
 }
@@ -59,20 +60,14 @@ interface Review {
   reply?: string;
   createdAt: string;
   customer?: { name: string };
-  service?: { name: string };
+  serviceTitle?: string;
 }
-
-// Used if the service catalog can't be loaded.
-const FALLBACK_SKILLS = [
-  "Plumbing", "Electrical", "Cleaning", "Painting",
-  "Gardening", "Assembly", "Roofing", "HVAC", "Carpentry", "Pest Control",
-];
 
 type NoticeState = { kind: "info" | "success" | "error"; text: string } | null;
 
 function ProviderDashboardContent() {
   const { t } = useLanguage();
-  const { money, isTaka } = useMoney();
+  const { money } = useMoney();
   const i = useI18n();
   const [user, setUser] = useState<StoredUser | null>(null);
   const [profile, setProfile] = useState<ProviderProfile | null>(null);
@@ -82,7 +77,6 @@ function ProviderDashboardContent() {
   const [connect, setConnect] = useState<ConnectStatus | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
-  const [allSkills, setAllSkills] = useState<string[]>(FALLBACK_SKILLS);
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
   const [billingLoading, setBillingLoading] = useState(false);
@@ -90,8 +84,7 @@ function ProviderDashboardContent() {
   const [showSetup, setShowSetup] = useState(false);
   const [notice, setNotice] = useState<NoticeState>(null);
   const [businessName, setBusinessName] = useState("");
-  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
-  const [pricing, setPricing] = useState("75");
+  const [activeServices, setActiveServices] = useState<number | null>(null);
   const [experience, setExperience] = useState("");
   const [serviceArea, setServiceArea] = useState("");
   const [availability, setAvailability] = useState(true);
@@ -102,8 +95,6 @@ function ProviderDashboardContent() {
   const applyProfile = (data: ProviderProfile) => {
     setProfile(data);
     setBusinessName(data.businessName || "");
-    setSelectedSkills(data.skills || []);
-    setPricing(String(data.pricing ?? 75));
     setExperience(data.experience || "");
     setServiceArea(data.serviceArea || "");
     setAvailability(data.availability !== false);
@@ -125,15 +116,8 @@ function ProviderDashboardContent() {
       const [me] = await Promise.all([
         apiFetch<ProviderProfile>("/api/providers/me"),
         fetchBookings(),
-        apiFetch<{ category: string }[]>("/api/services", { auth: false })
-          .then((list) => {
-            const cats = [...new Set(list.map((s) => s.category))];
-            if (cats.length) setAllSkills(cats);
-          })
-          .catch(() => undefined),
       ]);
       applyProfile(me);
-      if (!me.skills || me.skills.length === 0) setShowSetup(true);
       // Payout status and reviews are extras: the dashboard works without them.
       apiFetch<ConnectStatus>("/api/payments/connect/status").then(setConnect).catch(() => setConnect(null));
       apiFetch<Review[]>(`/api/providers/${me._id}/reviews`, { auth: false }).then(setReviews).catch(() => undefined);
@@ -223,24 +207,26 @@ function ProviderDashboardContent() {
     }
   };
 
-  const isPro = profile?.plan === "pro";
-  const limit = profile?.serviceLimit ?? null;
+  // Any paid plan (Pro, Business, ...).
+  const isPro = !!profile?.plan && profile.plan !== "free";
+  const planLabel = profile?.plan === "business" ? t.svc.businessPlan : isPro ? t.flow.proPlan : t.flow.freePlan;
+  const noServices = activeServices === 0;
+  const onServicesChange = useCallback((ent: Entitlement) => setActiveServices(ent.activeCount), []);
 
   const saveProfile = async () => {
     if (!businessName.trim()) { setNotice({ kind: "error", text: t.ui.enterBusinessName }); return; }
-    if (selectedSkills.length === 0) { setNotice({ kind: "error", text: t.ui.selectOneService }); return; }
     setProfileLoading(true);
     try {
       const data = await apiFetch<ProviderProfile>("/api/providers/me", {
         method: "PATCH",
-        body: { businessName, skills: selectedSkills, pricing: Number(pricing), experience, serviceArea, availability },
+        body: { businessName, experience, serviceArea, availability },
       });
       applyProfile(data);
       setShowSetup(false);
       setNotice({ kind: "success", text: t.ui.profileUpdated });
     } catch (e) {
       const err = e as ApiError;
-      setNotice({ kind: "error", text: err.code === "UPGRADE_REQUIRED" ? t.flow.freeLimit : err.message });
+      setNotice({ kind: "error", text: err.message });
     } finally {
       setProfileLoading(false);
     }
@@ -262,25 +248,17 @@ function ProviderDashboardContent() {
   const openBilling = async () => {
     setBillingLoading(true);
     try {
-      const path = isPro ? "/api/payments/billing-portal" : "/api/payments/create-checkout-session";
-      const data = await apiFetch<{ url: string }>(path, { method: "POST" });
+      if (!isPro) {
+        router.push("/pricing");
+        return;
+      }
+      const data = await apiFetch<{ url: string }>("/api/payments/billing-portal", { method: "POST" });
       window.location.assign(data.url);
     } catch (e) {
       const err = e as ApiError;
       setNotice({ kind: "error", text: err.message });
       setBillingLoading(false);
     }
-  };
-
-  // Free plan: choosing another service replaces the current one.
-  const toggleSkill = (skill: string) => {
-    setSelectedSkills((prev) => {
-      if (prev.includes(skill)) return prev.filter((s) => s !== skill);
-      if (limit !== null && prev.length >= limit) {
-        return limit === 1 ? [skill] : prev;
-      }
-      return [...prev, skill];
-    });
   };
 
   if (loading || !user) return <DashboardLoading label={t.common.loading} />;
@@ -335,10 +313,15 @@ function ProviderDashboardContent() {
   const jobRow = (booking: Booking, actions: React.ReactNode) => (
     <li key={booking._id} className="p-5 transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
       <div className="flex items-start gap-4">
-        <Tile>{booking.service?.image || "🛠️"}</Tile>
+        {booking.listing?.images?.[0] ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={booking.listing.images[0]} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
+        ) : (
+          <Tile>{booking.category?.icon || booking.service?.image || "🛠️"}</Tile>
+        )}
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-semibold text-slate-900 dark:text-white">{i.serviceName(booking.service?.name) || "Home Service"}</h3>
+            <h3 className="font-semibold text-slate-900 dark:text-white">{booking.snapshot?.title || i.serviceName(booking.service?.name) || "Home Service"}</h3>
             <span className="text-lg font-extrabold text-slate-900 dark:text-white">{money(booking.price || 0)}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -374,7 +357,7 @@ function ProviderDashboardContent() {
         badges={
           <>
             <BannerBadge tone={isPro ? "gold" : "light"}>
-              {isPro && <Crown className="h-3.5 w-3.5" />} {isPro ? t.flow.proPlan : t.flow.freePlan}
+              {isPro && <Crown className="h-3.5 w-3.5" />} {planLabel}
             </BannerBadge>
             {profile?.verified && (
               <BannerBadge tone="sky">
@@ -407,11 +390,9 @@ function ProviderDashboardContent() {
       {showSetup && (
         <Panel
           icon={Settings2}
-          title={profile?.skills?.length === 0 ? t.ui.completeProfileTitle : t.ui.editProfileTitle}
+          title={t.ui.editProfileTitle}
           subtitle={
-            profile?.skills?.length === 0
-              ? t.ui.completeProfileText
-              : t.ui.editProfileText
+            t.ui.editProfileText
           }
         >
           <div className="space-y-6">
@@ -419,11 +400,6 @@ function ProviderDashboardContent() {
               <label className="space-y-1.5">
                 <span className={labelCls}>{t.ui.businessName}</span>
                 <input className={inputCls} placeholder={t.ui.businessNamePlaceholder} value={businessName} onChange={(e) => setBusinessName(e.target.value)} />
-              </label>
-              <label className="space-y-1.5">
-                <span className={labelCls}>{t.ui.hourlyRate}</span>
-                <input className={inputCls} type="number" min={0} placeholder="75" value={pricing} onChange={(e) => setPricing(e.target.value)} />
-                {isTaka && Number(pricing) > 0 && <span className="text-xs text-slate-500 dark:text-slate-400">≈ {money(Number(pricing))}</span>}
               </label>
               <label className="space-y-1.5">
                 <span className={labelCls}>{t.ui.experience}</span>
@@ -439,50 +415,6 @@ function ProviderDashboardContent() {
               <input type="checkbox" checked={availability} onChange={(e) => setAvailability(e.target.checked)} className="h-4 w-4 accent-teal-600" />
               {t.flow.acceptingJobs}
             </label>
-
-            <div className="space-y-3">
-              <p className={labelCls}>
-                {t.ui.servicesLabel} <span className="font-normal text-slate-500 dark:text-slate-400">{isPro ? t.flow.skillsHintPro : t.flow.skillsHintFree}</span>
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {allSkills.map((skill) => {
-                  const on = selectedSkills.includes(skill);
-                  return (
-                    <button
-                      key={skill}
-                      type="button"
-                      onClick={() => toggleSkill(skill)}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-all ${
-                        on
-                          ? "bg-teal-600 text-white shadow-md shadow-teal-600/20"
-                          : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-teal-400 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700"
-                      }`}
-                    >
-                      {on && <CheckCircle2 className="h-4 w-4" />} {i.category(skill)}
-                    </button>
-                  );
-                })}
-              </div>
-              {!isPro && (
-                <div className="flex flex-col gap-3 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 p-4 ring-1 ring-amber-200 sm:flex-row sm:items-center dark:from-amber-500/10 dark:to-orange-500/10 dark:ring-amber-500/30">
-                  <Crown className="h-5 w-5 shrink-0 text-amber-500" />
-                  <span className="flex-1 text-sm text-amber-900 dark:text-amber-200">{t.flow.freeLimit}</span>
-                  <button
-                    type="button"
-                    onClick={openBilling}
-                    disabled={billingLoading}
-                    className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-semibold text-amber-950 shadow-sm hover:bg-amber-300 disabled:opacity-60"
-                  >
-                    {t.flow.upgrade}
-                  </button>
-                </div>
-              )}
-              {!!profile?.inactiveSkills?.length && (
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {t.flow.hiddenServices} {profile.inactiveSkills.map((s) => i.category(s)).join(", ")}
-                </p>
-              )}
-            </div>
 
             <RowButton onClick={saveProfile} disabled={profileLoading}>
               {profileLoading ? t.common.loading : t.ui.saveProfile}
@@ -512,6 +444,8 @@ function ProviderDashboardContent() {
         />
       </div>
 
+      <MyServices defaultArea={profile?.serviceArea} onChange={onServicesChange} />
+
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel
           icon={Inbox}
@@ -528,7 +462,7 @@ function ProviderDashboardContent() {
             <EmptyState
               icon={Inbox}
               title={t.ui.noPending}
-              text={!profile?.skills || profile.skills.length === 0 ? t.ui.completeToAppear : undefined}
+              text={noServices ? t.ui.completeToAppear : undefined}
             />
           ) : (
             <ul className="divide-y divide-slate-100 dark:divide-slate-800">

@@ -4,62 +4,68 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Check, Crown } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { useMoney } from "@/lib/money";
-import { ApiError, apiFetch, getStoredUser, StoredUser } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
+import { ApiError, apiFetch, getStoredUser, Plan, StoredUser } from "@/lib/api";
 
-// Display price only. The amount actually charged is the Stripe Price set on the
-// server (STRIPE_PRO_PRICE_ID), so keep this in sync with your Stripe dashboard.
-const PRO_PRICE_USD =
-  Number(String(process.env.NEXT_PUBLIC_PRO_PRICE_LABEL || "9.99").replace(/[^0-9.]/g, "")) || 9.99;
-
+// Plans come from the server (SubscriptionPlan collection), so limits and prices
+// shown here always match what the backend enforces and Stripe charges.
 function PricingContent() {
   const { t } = useLanguage();
   const { money, usd, isTaka } = useMoney();
+  const i = useI18n();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [user, setUser] = useState<StoredUser | null>(null);
-  const [plan, setPlan] = useState<"free" | "pro" | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [currentPlan, setCurrentPlan] = useState<string | null>(null);
+  const [loadingKey, setLoadingKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const stored = getStoredUser();
     setUser(stored);
+    apiFetch<Plan[]>("/api/plans", { auth: false }).then(setPlans).catch((e) => setError((e as ApiError).message));
     if (stored?.role === "provider") {
-      apiFetch<{ plan: "free" | "pro" }>("/api/providers/me")
-        .then((p) => setPlan(p.plan))
-        .catch(() => setPlan("free"));
+      apiFetch<{ plan: string }>("/api/providers/me")
+        .then((p) => setCurrentPlan(p.plan || "free"))
+        .catch(() => setCurrentPlan("free"));
     }
   }, []);
 
   const isProvider = user?.role === "provider";
+  const isSubscribed = !!currentPlan && currentPlan !== "free";
   const canceled = searchParams.get("canceled");
 
-  const handleUpgrade = async () => {
+  const choose = async (plan: Plan) => {
     if (!user) { router.push("/register"); return; }
     if (!isProvider) { setError(t.pricing.providersOnly); return; }
-    setLoading(true);
+    setLoadingKey(plan.key);
     setError(null);
     try {
-      const path = plan === "pro" ? "/api/payments/billing-portal" : "/api/payments/create-checkout-session";
-      const data = await apiFetch<{ url: string }>(path, { method: "POST" });
+      // Already subscribed: switching or cancelling happens in Stripe's billing portal.
+      const data = isSubscribed
+        ? await apiFetch<{ url: string }>("/api/payments/billing-portal", { method: "POST" })
+        : await apiFetch<{ url: string }>("/api/payments/create-checkout-session", { method: "POST", body: { plan: plan.key } });
       window.location.assign(data.url);
     } catch (e) {
-      const err = e as ApiError;
-      setError(err.message);
-      setLoading(false);
+      setError((e as ApiError).message);
+      setLoadingKey(null);
     }
   };
 
-  const plans = [
-    { key: "free" as const, usdPrice: 0, highlight: false },
-    { key: "pro" as const, usdPrice: PRO_PRICE_USD, highlight: true },
-  ];
+  const copy = (key: string) => (t.svc.plans as Record<string, { description: string; features: readonly string[] }>)[key];
+  const limitText = (p: Plan) =>
+    p.serviceLimit == null
+      ? t.svc.unlimitedServices
+      : (p.serviceLimit === 1 ? t.svc.servicesCountOne : t.svc.servicesCount).replace("{n}", i.num(p.serviceLimit));
+  const planName = (p: Plan) => (i.bn && p.nameBn) || p.name;
 
   return (
     <div className="min-h-screen bg-slate-50 p-8 flex flex-col items-center">
-      <div className="max-w-4xl w-full space-y-10">
+      <div className="max-w-6xl w-full space-y-10">
         <div className="text-center">
           <h1 className="text-4xl font-extrabold tracking-tight text-slate-900">{t.pricing.title}</h1>
           <p className="mt-4 text-xl text-slate-600">{t.pricing.subtitle}</p>
@@ -72,52 +78,61 @@ function PricingContent() {
           </div>
         )}
 
-        <div className="grid md:grid-cols-2 gap-8">
+        <div className="grid gap-8 md:grid-cols-3">
           {plans.map((p) => {
-            const planData = t.pricing.plans[p.key];
-            const isCurrent = isProvider && plan === p.key;
+            const c = copy(p.key);
+            const isCurrent = isProvider && currentPlan === p.key;
+            const highlight = p.key === "pro";
+            const free = p.priceMonthly === 0;
             return (
               <Card
                 key={p.key}
-                className={`flex flex-col ${p.highlight ? "border-teal-500 border-2 shadow-lg" : ""}`}
+                className={`relative flex flex-col ${highlight ? "border-teal-500 border-2 shadow-lg" : ""} ${isCurrent ? "ring-2 ring-teal-300" : ""}`}
               >
+                {isCurrent && (
+                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-teal-600 px-3 py-0.5 text-xs font-semibold text-white">
+                    {t.svc.currentPlan}
+                  </span>
+                )}
                 <CardHeader>
-                  <CardTitle className="text-2xl">{planData.name}</CardTitle>
-                  <CardDescription>{planData.description}</CardDescription>
+                  <CardTitle className="flex items-center gap-2 text-2xl">
+                    {!free && <Crown className="h-5 w-5 text-amber-500" />} {planName(p)}
+                  </CardTitle>
+                  <CardDescription>{c?.description}</CardDescription>
                   <div className="mt-4 text-3xl font-bold">
-                    {money(p.usdPrice, { cents: p.usdPrice % 1 !== 0 })}
+                    {money(p.priceMonthly, { cents: p.priceMonthly % 1 !== 0 })}
                     <span className="text-base font-normal text-slate-500">{t.pricing.perMonth}</span>
-                    {isTaka && p.usdPrice > 0 && (
-                      <span className="block text-xs font-normal text-slate-400">{usd(p.usdPrice)}{t.pricing.perMonth}</span>
+                    {isTaka && !free && (
+                      <span className="block text-xs font-normal text-slate-400">{usd(p.priceMonthly)}{t.pricing.perMonth}</span>
                     )}
                   </div>
+                  <p className="text-sm font-semibold text-teal-700">{limitText(p)}</p>
                 </CardHeader>
                 <CardContent className="flex-1">
                   <ul className="space-y-3">
-                    {planData.features.map((feature, i) => (
-                      <li key={i} className="flex items-center text-sm text-slate-700">
-                        <span className="mr-2 text-teal-500">✓</span> {feature}
+                    {(c?.features || []).map((feature) => (
+                      <li key={feature} className="flex items-center text-sm text-slate-700">
+                        <Check className="mr-2 h-4 w-4 text-teal-500" /> {feature}
                       </li>
                     ))}
                   </ul>
                 </CardContent>
                 <CardFooter>
-                  {p.key === "free" ? (
-                    <Button
-                      className="w-full"
-                      variant="outline"
-                      disabled={!!user}
-                      onClick={() => router.push("/register")}
-                    >
-                      {isCurrent ? t.pricing.currentPlan : planData.button}
+                  {free ? (
+                    <Button className="w-full" variant="outline" disabled={!!user} onClick={() => router.push("/register")}>
+                      {isCurrent ? t.svc.currentPlan : t.pricing.plans.free.button}
                     </Button>
                   ) : (
                     <Button
                       className="w-full bg-teal-500 hover:bg-teal-600 text-white"
-                      onClick={handleUpgrade}
-                      disabled={loading}
+                      onClick={() => choose(p)}
+                      disabled={loadingKey !== null}
                     >
-                      {loading ? t.pricing.redirecting : isCurrent ? t.pricing.manageBilling : planData.button}
+                      {loadingKey === p.key
+                        ? t.pricing.redirecting
+                        : isSubscribed
+                          ? t.pricing.manageBilling
+                          : t.svc.choosePlan.replace("{plan}", planName(p))}
                     </Button>
                   )}
                 </CardFooter>
