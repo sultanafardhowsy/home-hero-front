@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import BookingForm from "@/components/booking/BookingForm";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,13 +12,7 @@ import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/components/language-provider";
 import { useMoney } from "@/lib/money";
 import { useI18n } from "@/lib/i18n";
-import { ApiError, apiFetch, getStoredUser, StoredUser, Category, Listing, ListingProvider, Slot, BookingPolicy } from "@/lib/api";
-
-const todayString = () => {
-  const d = new Date();
-  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-  return d.toISOString().slice(0, 10);
-};
+import { ApiError, apiFetch, getStoredUser, StoredUser, Category, Listing, ListingProvider } from "@/lib/api";
 
 export default function ServicesPage() {
   const { t } = useLanguage();
@@ -34,19 +29,6 @@ export default function ServicesPage() {
   const [loadingProviders, setLoadingProviders] = useState(false);
   const [selectedProvider, setSelectedProvider] = useState<Listing | null>(null);
 
-  // Booking Form State
-  const [date, setDate] = useState("");
-  const [time, setTime] = useState("");
-  const [address, setAddress] = useState("");
-  const [notes, setNotes] = useState("");
-  const [bookingLoading, setBookingLoading] = useState(false);
-  const [bookingError, setBookingError] = useState<string | null>(null);
-  // Free one-hour slots for the chosen provider and date.
-  // Results are tagged with the provider/date/version they were loaded for.
-  const [slotData, setSlotData] = useState<{ key: string; slots: Slot[] } | null>(null);
-  const [slotsVersion, setSlotsVersion] = useState(0);
-  const [policy, setPolicy] = useState<BookingPolicy | null>(null);
-
   // Add Service Modal State (admins only)
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [newServiceName, setNewServiceName] = useState("");
@@ -55,7 +37,6 @@ export default function ServicesPage() {
   const [newServiceImage, setNewServiceImage] = useState("🛠️");
   const [addLoading, setAddLoading] = useState(false);
 
-  const router = useRouter();
   const isAdmin = user?.role === "admin";
 
   const handleAddService = async (e: React.FormEvent) => {
@@ -104,33 +85,10 @@ export default function ServicesPage() {
   useEffect(() => {
     setUser(getStoredUser());
     fetchServices();
-    apiFetch<BookingPolicy>("/api/bookings/policy", { auth: false }).then(setPolicy).catch(() => undefined);
   }, []);
 
-  const listingId = selectedProvider?._id;
-  const slotKey = listingId && date ? `${listingId}|${date}|${slotsVersion}` : null;
-  const slots = slotData && slotData.key === slotKey ? slotData.slots : null;
-  const slotsLoading = !!slotKey && !slots;
-  useEffect(() => {
-    if (!slotKey || !listingId) return; // the picker shows a hint until both are chosen
-    apiFetch<{ slots: Slot[] }>(`/api/listings/${listingId}/slots?date=${date}`, { auth: false })
-      .then((data) => setSlotData({ key: slotKey, slots: data.slots || [] }))
-      .catch(() => setSlotData({ key: slotKey, slots: [] }));
-  }, [slotKey, listingId, date]);
-
   const openBookingModal = async (service: Category) => {
-    const current = getStoredUser();
-    if (!current) {
-      router.push("/login");
-      return;
-    }
-    if (current.role !== "customer") {
-      alert(t.ui.onlyCustomers);
-      return;
-    }
-
     setSelectedService(service);
-    setBookingError(null);
     setLoadingProviders(true);
     try {
       // Only providers who actually offer this service can be booked for it.
@@ -144,58 +102,10 @@ export default function ServicesPage() {
     }
   };
 
-  const submitBooking = async () => {
-    if (!selectedService) return;
-    if (!selectedProvider || !date || !time || !address.trim()) {
-      setBookingError(t.flow.fillAll);
-      return;
-    }
-
-    setBookingLoading(true);
-    setBookingError(null);
-    try {
-      // The price is set by the server from the provider's rate.
-      await apiFetch("/api/bookings", {
-        method: "POST",
-        body: {
-          listingId: selectedProvider._id,
-          date,
-          time,
-          address,
-          notes: notes.trim() || undefined,
-        },
-      });
-      alert(t.flow.requestSent);
-      closeModal();
-      router.push("/dashboard/customer");
-    } catch (e) {
-      const err = e as ApiError;
-      if (err.status === 401) {
-        router.push("/login");
-        return;
-      }
-      if (err.code === "SLOT_UNAVAILABLE") {
-        // Someone took the time first: show the up-to-date free times.
-        setBookingError(t.book.slotTaken);
-        setTime("");
-        setSlotsVersion((v) => v + 1);
-        return;
-      }
-      setBookingError(err.message);
-    } finally {
-      setBookingLoading(false);
-    }
-  };
-
   const closeModal = () => {
     setSelectedService(null);
     setSelectedProvider(null);
     setProviders([]);
-    setDate("");
-    setTime("");
-    setAddress("");
-    setNotes("");
-    setBookingError(null);
   };
 
   return (
@@ -257,13 +167,18 @@ export default function ServicesPage() {
                   <h3 className="mb-2 text-2xl font-bold text-slate-900">{i.categoryName(service)}</h3>
                   <span className="mb-3 rounded-full bg-teal-50 px-3 py-0.5 text-xs font-medium text-teal-700">{i.num(service.listingCount || 0)} {service.listingCount === 1 ? t.svc.serviceOne : t.svc.services}</span>
                   <p className="mb-6 line-clamp-2 text-slate-600">{i.categoryDescription(service)}</p>
-                  <button
-                    type="button"
-                    onClick={() => openBookingModal(service)}
-                    className="mt-auto rounded-lg px-4 py-2 font-semibold text-teal-600 transition-colors hover:bg-teal-50 group-hover:bg-teal-50"
-                  >
-                    {t.services.bookNow} &rarr;
-                  </button>
+                  <div className="mt-auto flex flex-col items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => openBookingModal(service)}
+                      className="rounded-lg px-4 py-2 font-semibold text-teal-600 transition-colors hover:bg-teal-50 group-hover:bg-teal-50"
+                    >
+                      {t.services.bookNow} &rarr;
+                    </button>
+                    <Link href={`/search?category=${encodeURIComponent(service.key)}`} className="text-xs font-medium text-slate-500 hover:text-teal-700 hover:underline">
+                      {t.pub.seeAll}
+                    </Link>
+                  </div>
                 </div>
               ))}
         </div>
@@ -327,72 +242,18 @@ export default function ServicesPage() {
 
               {selectedProvider && (
                 <div className="space-y-4 animate-in fade-in slide-in-from-top-4">
-                  <Label className="text-base font-semibold">{t.servicesExtra.bookingDetailsLabel}</Label>
-                  <div className="space-y-2">
-                    <Label htmlFor="date">{t.servicesExtra.date}</Label>
-                    <Input id="date" type="date" min={todayString()} value={date} onChange={e => { setDate(e.target.value); setTime(""); }} />
+                  <div className="flex items-center justify-between gap-2">
+                    <Label className="text-base font-semibold">{t.servicesExtra.bookingDetailsLabel}</Label>
+                    <Link href={`/services/${selectedProvider._id}`} className="text-sm font-medium text-teal-700 hover:underline">
+                      {t.pub.viewService} →
+                    </Link>
                   </div>
-                  <div className="space-y-2">
-                    <Label>{t.book.chooseTime}</Label>
-                    {!date ? (
-                      <p className="text-sm text-slate-500">{t.book.pickDateFirst}</p>
-                    ) : slotsLoading ? (
-                      <p className="text-sm text-slate-500">{t.book.loadingSlots}</p>
-                    ) : !slots || !slots.some((s) => s.available) ? (
-                      <p className="text-sm text-slate-500">{t.book.noSlots}</p>
-                    ) : (
-                      <div className="grid grid-cols-3 gap-2 sm:grid-cols-5" role="radiogroup" aria-label={t.book.chooseTime}>
-                        {slots.map((s) => (
-                          <button
-                            key={s.time}
-                            type="button"
-                            role="radio"
-                            aria-checked={time === s.time}
-                            disabled={!s.available}
-                            onClick={() => setTime(s.time)}
-                            className={`rounded-lg border px-2 py-2 text-sm font-medium transition-colors ${
-                              time === s.time
-                                ? "border-teal-600 bg-teal-600 text-white"
-                                : s.available
-                                  ? "border-slate-200 bg-white text-slate-700 hover:border-teal-400 hover:bg-teal-50"
-                                  : "cursor-not-allowed border-slate-100 bg-slate-50 text-slate-300 line-through"
-                            }`}
-                          >
-                            {i.num(s.time)}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="address">{t.servicesExtra.serviceAddress}</Label>
-                    <Input id="address" placeholder={t.ui.addressPlaceholder} value={address} onChange={e => setAddress(e.target.value)} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="notes">{t.flow.notes}</Label>
-                    <Input id="notes" placeholder={t.flow.notesPlaceholder} value={notes} maxLength={1000} onChange={e => setNotes(e.target.value)} />
-                  </div>
-                  {policy && (
-                    <p className="text-xs text-slate-500">
-                      {t.book.policyNote.replace("{hours}", i.num(policy.freeCancelHours)).replace("{percent}", i.num(policy.lateCancelRefundPercent))}
-                    </p>
-                  )}
+                  <BookingForm key={selectedProvider._id} listingId={selectedProvider._id} onBooked={closeModal} />
                 </div>
-              )}
-
-              {bookingError && (
-                <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md p-3">{bookingError}</p>
               )}
             </CardContent>
             <CardFooter className="flex justify-end space-x-2 border-t pt-4">
               <Button variant="outline" onClick={closeModal}>{t.servicesExtra.cancel}</Button>
-              <Button
-                onClick={submitBooking}
-                disabled={bookingLoading || !selectedProvider}
-                className="bg-teal-600 hover:bg-teal-700 text-white font-semibold"
-              >
-                {bookingLoading ? t.servicesExtra.confirming : t.servicesExtra.confirmBooking}
-              </Button>
             </CardFooter>
           </Card>
         </div>

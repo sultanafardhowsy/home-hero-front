@@ -208,6 +208,30 @@ export interface Listing {
   pausedReason?: "provider" | "plan_limit" | "admin";
 }
 
+/** A review as shown on public pages (short customer name only). */
+export interface PublicReview {
+  _id: string;
+  rating: number;
+  comment?: string;
+  reply?: string;
+  serviceTitle?: string | null;
+  listing?: string | null;
+  customerName: string;
+  createdAt: string;
+}
+
+/** GET /api/providers/:id — a provider's public profile with their active services. */
+export interface PublicProvider extends ListingProvider {
+  bio?: string;
+  experience?: string;
+  availability?: boolean;
+  createdAt?: string;
+  completedJobs?: number;
+  listings: Listing[];
+}
+
+export interface ListingSearchResult { listings: Listing[]; page: number; totalPages: number; total: number }
+
 /** How many services the provider may have active on their plan. */
 export interface Entitlement {
   plan: string;

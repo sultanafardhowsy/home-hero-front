@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   BadgeCheck, Banknote, Briefcase, CalendarDays, CheckCircle2, Clock, Crown, Hourglass, Inbox, MapPin,
-  MessageCircle, Navigation, Pencil, Play, Settings2, Star, Wallet, X,
+  MessageCircle, Navigation, Pencil, Play, Settings2, Star, Wallet, X, Eye,
 } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { useMoney } from "@/lib/money";
@@ -62,7 +62,7 @@ interface Review {
   comment?: string;
   reply?: string;
   createdAt: string;
-  customer?: { name: string };
+  customerName?: string;
   serviceTitle?: string;
 }
 
@@ -420,6 +420,11 @@ function ProviderDashboardContent() {
               <Crown className="h-4 w-4" />
               {billingLoading ? t.common.processing : isPro ? t.flow.manageBilling : t.flow.upgrade}
             </BannerButton>
+            {profile && (
+              <BannerButton variant="secondary" onClick={() => router.push(`/providers/${profile._id}`)}>
+                <Eye className="h-4 w-4" /> {t.pub.viewProfile}
+              </BannerButton>
+            )}
             <BannerButton onClick={() => setShowSetup(!showSetup)}>
               {showSetup ? <X className="h-4 w-4" /> : <Pencil className="h-4 w-4" />}
               {showSetup ? t.ui.close : t.ui.editProfile}
@@ -632,7 +637,7 @@ function ProviderDashboardContent() {
                       ))}
                     </div>
                     <span className="text-xs text-slate-500 dark:text-slate-400">
-                      {r.customer?.name} · {i.date(r.createdAt)}
+                      {r.customerName} · {i.date(r.createdAt)}
                     </span>
                   </div>
                   {r.comment && <p className="mt-2 text-sm text-slate-700 dark:text-slate-200">{r.comment}</p>}

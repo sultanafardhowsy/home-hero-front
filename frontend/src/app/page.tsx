@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { Search } from "lucide-react";
 import { Zap, Droplet, Wrench, ThermometerSun, Hammer, Key, CheckCircle2 } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { bnDigits } from "@/lib/i18n";
@@ -19,6 +21,16 @@ export default function Home() {
   const { t, language } = useLanguage();
   const h = t.home;
   const [currentBg, setCurrentBg] = useState(0);
+  const router = useRouter();
+  const [q, setQ] = useState("");
+  const [area, setArea] = useState("");
+  const search = (e: React.FormEvent) => {
+    e.preventDefault();
+    const params = new URLSearchParams();
+    if (q.trim()) params.set("q", q.trim());
+    if (area.trim()) params.set("area", area.trim());
+    router.push(`/search${params.toString() ? `?${params}` : ""}`);
+  };
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -42,6 +54,29 @@ export default function Home() {
           <p className="text-xl text-slate-800 font-medium leading-relaxed">
             {h.heroText}
           </p>
+
+          <form onSubmit={search} role="search" className="flex flex-col gap-2 rounded-2xl bg-white p-2 shadow-md ring-1 ring-slate-200 sm:flex-row">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+              <input
+                aria-label={t.pub.search}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder={t.pub.heroSearchPlaceholder}
+                className="w-full rounded-xl bg-transparent py-3 pl-10 pr-3 text-slate-900 outline-none placeholder:text-slate-400"
+              />
+            </div>
+            <input
+              aria-label={t.pub.serviceArea}
+              value={area}
+              onChange={(e) => setArea(e.target.value)}
+              placeholder={t.pub.areaPlaceholder}
+              className="rounded-xl bg-slate-50 px-3 py-3 text-slate-900 outline-none placeholder:text-slate-400 sm:w-44"
+            />
+            <Button type="submit" size="lg" className="rounded-xl px-6 font-semibold">
+              {t.pub.search}
+            </Button>
+          </form>
           
           <div className="flex flex-col sm:flex-row items-center justify-start gap-4 pt-4">
             <Link href="/login" className="w-full sm:w-auto">

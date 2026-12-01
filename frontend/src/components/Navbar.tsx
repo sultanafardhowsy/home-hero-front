@@ -75,6 +75,7 @@ export default function Navbar() {
   };
 
   const navLinks = [
+    { name: t.pub.navSearch, href: "/search" },
     { name: t.nav.services, href: "/services" },
     { name: t.nav.pricing, href: "/pricing" },
     { name: t.nav.aiEstimator, href: "/ai-estimator" },
