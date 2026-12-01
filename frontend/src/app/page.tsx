@@ -85,25 +85,28 @@ export default function Home() {
       </section>
 
       {/* How It Works */}
-      {/* Same teal as the footer */}
-      <section className="py-24 px-6 md:px-12 lg:px-24 bg-teal-600 text-white">
+      {/* Footer-teal background behind white step cards (cards keep the original colors) */}
+      <section className="py-24 px-6 md:px-12 lg:px-24 bg-teal-600">
         <div className="max-w-7xl mx-auto">
           <h2 className="text-4xl font-bold text-center mb-16 text-white">How It Works</h2>
-          <div className="flex flex-col md:flex-row gap-12 relative">
+          <div className="flex flex-col md:flex-row gap-8 relative">
             {/* Connecting Line */}
-            <div className="hidden md:block absolute top-8 left-[10%] right-[10%] h-0.5 bg-teal-400 z-0"></div>
-            
+            <div className="hidden md:block absolute top-1/2 left-[10%] right-[10%] h-0.5 bg-teal-400 z-0"></div>
+
             {[
               { step: "1", title: "Tell us what you need", desc: "Select your service, describe the issue, and pick a convenient time." },
               { step: "2", title: "Get matched", desc: "We instantly connect you with a top-rated, background-checked professional nearby." },
               { step: "3", title: "Consider it done", desc: "Relax while your Home Hero arrives and fixes the problem. Pay securely through the app." }
             ].map((item, idx) => (
-              <div key={idx} className="flex-1 flex flex-col items-center text-center relative z-10">
-                <div className="w-16 h-16 bg-white text-teal-700 rounded-full flex items-center justify-center text-2xl font-bold mb-8 shadow-xl ring-8 ring-teal-600">
+              <div
+                key={idx}
+                className="flex-1 flex flex-col items-center text-center relative z-10 bg-white rounded-2xl p-8 shadow-xl transition-transform hover:-translate-y-1"
+              >
+                <div className="w-16 h-16 bg-teal-600 text-white rounded-full flex items-center justify-center text-2xl font-bold mb-8 shadow-xl ring-8 ring-teal-50">
                   {item.step}
                 </div>
-                <h3 className="text-2xl font-bold mb-4 text-white">{item.title}</h3>
-                <p className="text-teal-50 text-lg leading-relaxed">{item.desc}</p>
+                <h3 className="text-2xl font-bold mb-4 text-slate-900">{item.title}</h3>
+                <p className="text-slate-600 text-lg leading-relaxed">{item.desc}</p>
               </div>
             ))}
           </div>
