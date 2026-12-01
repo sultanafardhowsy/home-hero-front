@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { useMoney } from "@/lib/money";
+import { useI18n } from "@/lib/i18n";
 import { REALTIME_ENABLED, ApiError, apiFetch, getStoredUser, StoredUser, BookingStatus } from "@/lib/api";
 import {
   BannerBadge, BannerButton, DashboardLoading, DashboardShell, EmptyState, HeroBanner, Meta, Notice, Panel,
@@ -72,6 +73,7 @@ type NoticeState = { kind: "info" | "success" | "error"; text: string } | null;
 function ProviderDashboardContent() {
   const { t } = useLanguage();
   const { money, isTaka } = useMoney();
+  const i = useI18n();
   const [user, setUser] = useState<StoredUser | null>(null);
   const [profile, setProfile] = useState<ProviderProfile | null>(null);
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -225,8 +227,8 @@ function ProviderDashboardContent() {
   const limit = profile?.serviceLimit ?? null;
 
   const saveProfile = async () => {
-    if (!businessName.trim()) { setNotice({ kind: "error", text: "Please enter your business name." }); return; }
-    if (selectedSkills.length === 0) { setNotice({ kind: "error", text: "Please select at least one service." }); return; }
+    if (!businessName.trim()) { setNotice({ kind: "error", text: t.ui.enterBusinessName }); return; }
+    if (selectedSkills.length === 0) { setNotice({ kind: "error", text: t.ui.selectOneService }); return; }
     setProfileLoading(true);
     try {
       const data = await apiFetch<ProviderProfile>("/api/providers/me", {
@@ -235,7 +237,7 @@ function ProviderDashboardContent() {
       });
       applyProfile(data);
       setShowSetup(false);
-      setNotice({ kind: "success", text: "Profile updated!" });
+      setNotice({ kind: "success", text: t.ui.profileUpdated });
     } catch (e) {
       const err = e as ApiError;
       setNotice({ kind: "error", text: err.code === "UPGRADE_REQUIRED" ? t.flow.freeLimit : err.message });
@@ -336,7 +338,7 @@ function ProviderDashboardContent() {
         <Tile>{booking.service?.image || "🛠️"}</Tile>
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-semibold text-slate-900 dark:text-white">{booking.service?.name || "Home Service"}</h3>
+            <h3 className="font-semibold text-slate-900 dark:text-white">{i.serviceName(booking.service?.name) || "Home Service"}</h3>
             <span className="text-lg font-extrabold text-slate-900 dark:text-white">{money(booking.price || 0)}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -344,8 +346,8 @@ function ProviderDashboardContent() {
             {booking.status !== "Pending" && <StatusPill status={booking.status} label={t.flow.status[booking.status]} />}
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1">
-            <Meta icon={CalendarDays}>{new Date(booking.date).toLocaleDateString()}</Meta>
-            <Meta icon={Clock}>{booking.time}</Meta>
+            <Meta icon={CalendarDays}>{i.date(booking.date)}</Meta>
+            <Meta icon={Clock}>{i.num(booking.time)}</Meta>
             <Meta icon={MapPin}>{booking.address}</Meta>
           </div>
           {booking.notes && (
@@ -394,7 +396,7 @@ function ProviderDashboardContent() {
             </BannerButton>
             <BannerButton onClick={() => setShowSetup(!showSetup)}>
               {showSetup ? <X className="h-4 w-4" /> : <Pencil className="h-4 w-4" />}
-              {showSetup ? "Close" : "Edit Profile"}
+              {showSetup ? t.ui.close : t.ui.editProfile}
             </BannerButton>
           </>
         }
@@ -405,27 +407,27 @@ function ProviderDashboardContent() {
       {showSetup && (
         <Panel
           icon={Settings2}
-          title={profile?.skills?.length === 0 ? "Complete Your Provider Profile" : "Edit Your Profile"}
+          title={profile?.skills?.length === 0 ? t.ui.completeProfileTitle : t.ui.editProfileTitle}
           subtitle={
             profile?.skills?.length === 0
-              ? "Set your business name and services so customers can find and book you."
-              : "Update your business information and services."
+              ? t.ui.completeProfileText
+              : t.ui.editProfileText
           }
         >
           <div className="space-y-6">
             <div className="grid gap-4 md:grid-cols-2">
               <label className="space-y-1.5">
-                <span className={labelCls}>Business Name *</span>
-                <input className={inputCls} placeholder="e.g. John's Plumbing Services" value={businessName} onChange={(e) => setBusinessName(e.target.value)} />
+                <span className={labelCls}>{t.ui.businessName}</span>
+                <input className={inputCls} placeholder={t.ui.businessNamePlaceholder} value={businessName} onChange={(e) => setBusinessName(e.target.value)} />
               </label>
               <label className="space-y-1.5">
-                <span className={labelCls}>Hourly Rate (USD) *</span>
+                <span className={labelCls}>{t.ui.hourlyRate}</span>
                 <input className={inputCls} type="number" min={0} placeholder="75" value={pricing} onChange={(e) => setPricing(e.target.value)} />
                 {isTaka && Number(pricing) > 0 && <span className="text-xs text-slate-500 dark:text-slate-400">≈ {money(Number(pricing))}</span>}
               </label>
               <label className="space-y-1.5">
-                <span className={labelCls}>Years of Experience</span>
-                <input className={inputCls} placeholder="e.g. 5 years" value={experience} onChange={(e) => setExperience(e.target.value)} />
+                <span className={labelCls}>{t.ui.experience}</span>
+                <input className={inputCls} placeholder={t.ui.experiencePlaceholder} value={experience} onChange={(e) => setExperience(e.target.value)} />
               </label>
               <label className="space-y-1.5">
                 <span className={labelCls}>{t.flow.serviceArea}</span>
@@ -440,7 +442,7 @@ function ProviderDashboardContent() {
 
             <div className="space-y-3">
               <p className={labelCls}>
-                Services * <span className="font-normal text-slate-500 dark:text-slate-400">{isPro ? t.flow.skillsHintPro : t.flow.skillsHintFree}</span>
+                {t.ui.servicesLabel} <span className="font-normal text-slate-500 dark:text-slate-400">{isPro ? t.flow.skillsHintPro : t.flow.skillsHintFree}</span>
               </p>
               <div className="flex flex-wrap gap-2">
                 {allSkills.map((skill) => {
@@ -456,7 +458,7 @@ function ProviderDashboardContent() {
                           : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-teal-400 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700"
                       }`}
                     >
-                      {on && <CheckCircle2 className="h-4 w-4" />} {skill}
+                      {on && <CheckCircle2 className="h-4 w-4" />} {i.category(skill)}
                     </button>
                   );
                 })}
@@ -477,22 +479,22 @@ function ProviderDashboardContent() {
               )}
               {!!profile?.inactiveSkills?.length && (
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {t.flow.hiddenServices} {profile.inactiveSkills.join(", ")}
+                  {t.flow.hiddenServices} {profile.inactiveSkills.map((s) => i.category(s)).join(", ")}
                 </p>
               )}
             </div>
 
             <RowButton onClick={saveProfile} disabled={profileLoading}>
-              {profileLoading ? t.common.loading : t.common.save + " Profile"}
+              {profileLoading ? t.common.loading : t.ui.saveProfile}
             </RowButton>
           </div>
         </Panel>
       )}
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <StatCard icon={Inbox} tone="amber" label={t.providerDash.newBookings} value={pendingBookings.length} />
-        <StatCard icon={Briefcase} tone="blue" label={t.providerDash.activeJobs} value={activeBookings.length} />
-        <StatCard icon={CheckCircle2} tone="emerald" label={t.providerDash.completed} value={completedBookings.length} />
+        <StatCard icon={Inbox} tone="amber" label={t.providerDash.newBookings} value={i.num(pendingBookings.length)} />
+        <StatCard icon={Briefcase} tone="blue" label={t.providerDash.activeJobs} value={i.num(activeBookings.length)} />
+        <StatCard icon={CheckCircle2} tone="emerald" label={t.providerDash.completed} value={i.num(completedBookings.length)} />
         <StatCard
           icon={Wallet}
           tone="teal"
@@ -514,10 +516,10 @@ function ProviderDashboardContent() {
         <Panel
           icon={Inbox}
           tone="amber"
-          title="Incoming Requests"
+          title={t.ui.incomingRequests}
           action={
             pendingBookings.length > 0 ? (
-              <span className="rounded-full bg-teal-600 px-2.5 py-0.5 text-xs font-bold text-white">{pendingBookings.length}</span>
+              <span className="rounded-full bg-teal-600 px-2.5 py-0.5 text-xs font-bold text-white">{i.num(pendingBookings.length)}</span>
             ) : undefined
           }
           bodyClassName="p-0"
@@ -525,8 +527,8 @@ function ProviderDashboardContent() {
           {pendingBookings.length === 0 ? (
             <EmptyState
               icon={Inbox}
-              title="No pending requests yet."
-              text={!profile?.skills || profile.skills.length === 0 ? "Complete your profile above to appear in customer searches." : undefined}
+              title={t.ui.noPending}
+              text={!profile?.skills || profile.skills.length === 0 ? t.ui.completeToAppear : undefined}
             />
           ) : (
             <ul className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -535,10 +537,10 @@ function ProviderDashboardContent() {
                   booking,
                   <>
                     <RowButton variant="success" disabled={busyId !== null} onClick={() => updateStatus(booking._id, "Accepted")}>
-                      <CheckCircle2 className="h-4 w-4" /> Accept
+                      <CheckCircle2 className="h-4 w-4" /> {t.ui.accept}
                     </RowButton>
                     <RowButton variant="danger" disabled={busyId !== null} onClick={() => updateStatus(booking._id, "Cancelled")}>
-                      <X className="h-4 w-4" /> Decline
+                      <X className="h-4 w-4" /> {t.ui.decline}
                     </RowButton>
                   </>
                 )
@@ -547,9 +549,9 @@ function ProviderDashboardContent() {
           )}
         </Panel>
 
-        <Panel icon={Briefcase} tone="blue" title="Active Jobs & Schedule" bodyClassName="p-0">
+        <Panel icon={Briefcase} tone="blue" title={t.ui.activeJobs} bodyClassName="p-0">
           {activeBookings.length === 0 && completedBookings.length === 0 ? (
-            <EmptyState icon={Briefcase} title="No active or completed jobs yet." />
+            <EmptyState icon={Briefcase} title={t.ui.noActiveJobs} />
           ) : (
             <ul className="divide-y divide-slate-100 dark:divide-slate-800">
               {[...activeBookings, ...completedBookings.slice(0, 3)].map((booking) =>
@@ -578,7 +580,7 @@ function ProviderDashboardContent() {
           action={
             connect?.payoutsEnabled ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Active
+                <CheckCircle2 className="h-3.5 w-3.5" /> {t.ui.active}
               </span>
             ) : undefined
           }
@@ -601,8 +603,8 @@ function ProviderDashboardContent() {
           action={
             profile && (profile.reviewCount || 0) > 0 ? (
               <span className="inline-flex items-center gap-1 text-sm font-semibold text-slate-700 dark:text-slate-200">
-                <Star className="h-4 w-4 fill-amber-400 text-amber-400" /> {profile.rating.toFixed(1)}
-                <span className="font-normal text-slate-500 dark:text-slate-400">({profile.reviewCount})</span>
+                <Star className="h-4 w-4 fill-amber-400 text-amber-400" /> {i.num(profile.rating.toFixed(1))}
+                <span className="font-normal text-slate-500 dark:text-slate-400">({i.num(profile.reviewCount || 0)})</span>
               </span>
             ) : undefined
           }
@@ -621,7 +623,7 @@ function ProviderDashboardContent() {
                       ))}
                     </div>
                     <span className="text-xs text-slate-500 dark:text-slate-400">
-                      {r.customer?.name} · {new Date(r.createdAt).toLocaleDateString()}
+                      {r.customer?.name} · {i.date(r.createdAt)}
                     </span>
                   </div>
                   {r.comment && <p className="mt-2 text-sm text-slate-700 dark:text-slate-200">{r.comment}</p>}
@@ -652,8 +654,9 @@ function ProviderDashboardContent() {
 }
 
 export default function ProviderDashboard() {
+  const { t } = useLanguage();
   return (
-    <Suspense fallback={<DashboardLoading label="Loading dashboard..." />}>
+    <Suspense fallback={<DashboardLoading label={t.ui.loadingDashboard} />}>
       <ProviderDashboardContent />
     </Suspense>
   );

@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/components/language-provider";
 import { useMoney } from "@/lib/money";
+import { useI18n } from "@/lib/i18n";
 import { ApiError, apiFetch, getStoredUser, StoredUser } from "@/lib/api";
 
 interface Service {
@@ -42,6 +43,7 @@ const todayString = () => {
 export default function ServicesPage() {
   const { t } = useLanguage();
   const { money } = useMoney();
+  const i = useI18n();
   const [user, setUser] = useState<StoredUser | null>(null);
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
@@ -127,7 +129,7 @@ export default function ServicesPage() {
       return;
     }
     if (current.role !== "customer") {
-      alert("Only customer accounts can book services.");
+      alert(t.ui.onlyCustomers);
       return;
     }
 
@@ -215,11 +217,11 @@ export default function ServicesPage() {
         {error && (
           <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4">
             <div>
-              <p className="font-semibold">Connection Error</p>
+              <p className="font-semibold">{t.ui.connectionError}</p>
               <p className="text-sm">{error}</p>
             </div>
             <Button variant="outline" className="border-red-300 text-red-700 hover:bg-red-100 shrink-0" onClick={fetchServices}>
-              Retry Connection
+              {t.ui.retryConnection}
             </Button>
           </div>
         )}
@@ -250,9 +252,9 @@ export default function ServicesPage() {
                   <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-2xl bg-teal-50 text-4xl shadow-sm transition-colors group-hover:bg-teal-600">
                     {service.image}
                   </div>
-                  <h3 className="mb-2 text-2xl font-bold text-slate-900">{service.name}</h3>
-                  <span className="mb-3 rounded-full bg-teal-50 px-3 py-0.5 text-xs font-medium text-teal-700">{service.category}</span>
-                  <p className="mb-6 line-clamp-2 text-slate-600">{service.description}</p>
+                  <h3 className="mb-2 text-2xl font-bold text-slate-900">{i.serviceName(service.name)}</h3>
+                  <span className="mb-3 rounded-full bg-teal-50 px-3 py-0.5 text-xs font-medium text-teal-700">{i.category(service.category)}</span>
+                  <p className="mb-6 line-clamp-2 text-slate-600">{i.serviceDescription(service.name, service.description)}</p>
                   <button
                     type="button"
                     onClick={() => openBookingModal(service)}
@@ -270,7 +272,7 @@ export default function ServicesPage() {
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <Card className="w-full max-w-xl max-h-[90vh] overflow-y-auto">
             <CardHeader>
-              <CardTitle>{t.services.bookNow} {selectedService.name}</CardTitle>
+              <CardTitle>{t.services.bookNow}: {i.serviceName(selectedService.name)}</CardTitle>
               <p className="text-sm text-muted-foreground">{t.flow.payAfterAccept}</p>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -297,7 +299,7 @@ export default function ServicesPage() {
                             {p.verified && <Badge className="bg-teal-100 text-teal-800 border-teal-200">✓ {t.flow.verified}</Badge>}
                           </p>
                           <p className="text-sm text-slate-500">
-                            ⭐ {(p.rating || 0).toFixed(1)}{p.reviewCount ? ` (${p.reviewCount} ${t.flow.reviews})` : ""}
+                            ⭐ {i.num((p.rating || 0).toFixed(1))}{p.reviewCount ? ` (${i.num(p.reviewCount)} ${t.flow.reviews})` : ""}
                             {p.experience ? ` · ${p.experience}` : ""}
                           </p>
                           {p.serviceArea && <p className="text-xs text-slate-500">📍 {p.serviceArea}</p>}
@@ -326,7 +328,7 @@ export default function ServicesPage() {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="address">{t.servicesExtra.serviceAddress}</Label>
-                    <Input id="address" placeholder="123 Main St, City" value={address} onChange={e => setAddress(e.target.value)} />
+                    <Input id="address" placeholder={t.ui.addressPlaceholder} value={address} onChange={e => setAddress(e.target.value)} />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="notes">{t.flow.notes}</Label>
@@ -377,7 +379,7 @@ export default function ServicesPage() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="serviceImage">{t.servicesExtra.iconEmoji}</Label>
-                  <Input id="serviceImage" placeholder="e.g. 🧺 or 🔨" value={newServiceImage} onChange={(e) => setNewServiceImage(e.target.value)} />
+                  <Input id="serviceImage" placeholder={t.ui.emojiPlaceholder} value={newServiceImage} onChange={(e) => setNewServiceImage(e.target.value)} />
                 </div>
               </CardContent>
               <CardFooter className="flex justify-end space-x-2 border-t pt-4">

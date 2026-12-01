@@ -9,6 +9,7 @@ import { useLanguage } from "@/components/language-provider";
 import { useMoney } from "@/lib/money";
 import { ApiError, apiFetch, BookingStatus } from "@/lib/api";
 import AdminTools from "@/components/AdminTools";
+import { useI18n } from "@/lib/i18n";
 import {
   BannerBadge, BannerButton, DashboardLoading, DashboardShell, EmptyState, HeroBanner, Notice, Panel, StatCard,
   StatusPill,
@@ -71,6 +72,7 @@ function SplitBar({ parts }: { parts: { label: string; value: number; color: str
 export default function AdminDashboard() {
   const { t } = useLanguage();
   const { money: fmt } = useMoney();
+  const i = useI18n();
   const money = (n: number) => fmt(n, { cents: true });
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -98,7 +100,7 @@ export default function AdminDashboard() {
     <DashboardShell>
       <HeroBanner
         initials="HH"
-        eyebrow="Admin"
+        eyebrow={t.ui.admin}
         title={t.adminDash.title}
         subtitle={t.adminDash.subtitle}
         badges={
@@ -108,7 +110,7 @@ export default function AdminDashboard() {
                 <DollarSign className="h-3.5 w-3.5" /> {money(stats.totalRevenue)}
               </BannerBadge>
               <BannerBadge>
-                <Users className="h-3.5 w-3.5" /> {stats.totalUsers.toLocaleString()}
+                <Users className="h-3.5 w-3.5" /> {stats.totalUsers.toLocaleString(i.bn ? "bn-BD" : undefined)}
               </BannerBadge>
             </>
           ) : undefined
@@ -134,12 +136,12 @@ export default function AdminDashboard() {
 
           {/* People and bookings */}
           <div className="grid gap-4 grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
-            <StatCard icon={Users} tone="blue" label={t.adminDash.totalUsers} value={stats.totalUsers.toLocaleString()} />
-            <StatCard icon={Briefcase} tone="violet" label={t.adminDash.totalProviders} value={stats.totalProviders.toLocaleString()} />
-            <StatCard icon={Crown} tone="amber" label={t.flow.proProviders} value={(stats.proProviders || 0).toLocaleString()} />
-            <StatCard icon={CalendarCheck} tone="blue" label={t.adminDash.activeBookings} value={stats.activeBookings.toLocaleString()} />
-            <StatCard icon={TrendingUp} tone="emerald" label={t.adminDash.completedBookings} value={stats.completedBookings.toLocaleString()} />
-            <StatCard icon={XCircle} tone="rose" label={t.adminDash.cancelledBookings} value={stats.cancelledBookings.toLocaleString()} />
+            <StatCard icon={Users} tone="blue" label={t.adminDash.totalUsers} value={stats.totalUsers.toLocaleString(i.bn ? "bn-BD" : undefined)} />
+            <StatCard icon={Briefcase} tone="violet" label={t.adminDash.totalProviders} value={stats.totalProviders.toLocaleString(i.bn ? "bn-BD" : undefined)} />
+            <StatCard icon={Crown} tone="amber" label={t.flow.proProviders} value={(stats.proProviders || 0).toLocaleString(i.bn ? "bn-BD" : undefined)} />
+            <StatCard icon={CalendarCheck} tone="blue" label={t.adminDash.activeBookings} value={stats.activeBookings.toLocaleString(i.bn ? "bn-BD" : undefined)} />
+            <StatCard icon={TrendingUp} tone="emerald" label={t.adminDash.completedBookings} value={stats.completedBookings.toLocaleString(i.bn ? "bn-BD" : undefined)} />
+            <StatCard icon={XCircle} tone="rose" label={t.adminDash.cancelledBookings} value={stats.cancelledBookings.toLocaleString(i.bn ? "bn-BD" : undefined)} />
           </div>
 
           <div className="grid gap-6 lg:grid-cols-2">
@@ -155,13 +157,13 @@ export default function AdminDashboard() {
               icon={ShieldCheck}
               tone="violet"
               title={t.flow.bookingsOverview}
-              subtitle={`${(stats.activeBookings + stats.completedBookings + stats.cancelledBookings).toLocaleString()}`}
+              subtitle={`${(stats.activeBookings + stats.completedBookings + stats.cancelledBookings).toLocaleString(i.bn ? "bn-BD" : undefined)}`}
             >
               <SplitBar
                 parts={[
-                  { label: t.adminDash.activeBookings, value: stats.activeBookings, display: String(stats.activeBookings), color: "bg-teal-500" },
-                  { label: t.adminDash.completedBookings, value: stats.completedBookings, display: String(stats.completedBookings), color: "bg-emerald-500" },
-                  { label: t.adminDash.cancelledBookings, value: stats.cancelledBookings, display: String(stats.cancelledBookings), color: "bg-rose-500" },
+                  { label: t.adminDash.activeBookings, value: stats.activeBookings, display: i.num(stats.activeBookings), color: "bg-teal-500" },
+                  { label: t.adminDash.completedBookings, value: stats.completedBookings, display: i.num(stats.completedBookings), color: "bg-emerald-500" },
+                  { label: t.adminDash.cancelledBookings, value: stats.cancelledBookings, display: i.num(stats.cancelledBookings), color: "bg-rose-500" },
                 ]}
               />
             </Panel>
@@ -189,8 +191,8 @@ export default function AdminDashboard() {
                           <div className="font-medium text-slate-900 dark:text-white">{booking.customer?.name ?? "—"}</div>
                           <div className="text-xs text-slate-500 dark:text-slate-400">{booking.customer?.email ?? ""}</div>
                         </td>
-                        <td className="px-5 py-3 text-slate-700 dark:text-slate-300">{booking.service?.name ?? "—"}</td>
-                        <td className="px-5 py-3 text-slate-700 dark:text-slate-300">{new Date(booking.date).toLocaleDateString()}</td>
+                        <td className="px-5 py-3 text-slate-700 dark:text-slate-300">{i.serviceName(booking.service?.name) || "—"}</td>
+                        <td className="px-5 py-3 text-slate-700 dark:text-slate-300">{i.date(booking.date)}</td>
                         <td className="px-5 py-3 font-semibold text-slate-900 dark:text-white">
                           {booking.price != null ? money(booking.price) : "—"}
                         </td>

@@ -131,7 +131,7 @@ export default function Navbar() {
                 size="icon"
                 onClick={toggleTheme}
                 className="h-9 w-9"
-                aria-label="Toggle theme"
+                aria-label={t.ui.toggleTheme}
               >
                 {theme === "dark" ? (
                   <Sun className="h-4 w-4 text-slate-300" />
@@ -198,7 +198,7 @@ export default function Navbar() {
                 size="icon"
                 onClick={toggleTheme}
                 className="h-9 w-9"
-                aria-label="Toggle theme"
+                aria-label={t.ui.toggleTheme}
               >
                 {theme === "dark" ? (
                   <Sun className="h-5 w-5" />
@@ -212,7 +212,7 @@ export default function Navbar() {
               variant="ghost"
               size="icon"
               onClick={() => setIsMenuOpen(!isMenuOpen)}
-              aria-label={isMenuOpen ? "Close menu" : "Open menu"}
+              aria-label={isMenuOpen ? t.ui.closeMenu : t.ui.openMenu}
               aria-expanded={isMenuOpen}
             >
               {isMenuOpen ? (

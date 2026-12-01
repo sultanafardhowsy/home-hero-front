@@ -3,6 +3,8 @@
  * Set NEXT_PUBLIC_API_URL in .env.local for local dev,
  * or in your hosting provider's environment settings for production.
  */
+import { translateServerMessage } from "@/lib/i18n";
+
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 /**
@@ -38,6 +40,9 @@ export const getStoredUser = (): StoredUser | null => {
   }
 };
 
+/** The language picked in the Language menu (saved in localStorage). */
+const currentLanguage = () => (typeof window !== "undefined" && localStorage.getItem("lang")) || "en";
+
 /** Error thrown by apiFetch. `code` is set for errors like UPGRADE_REQUIRED. */
 export class ApiError extends Error {
   status: number;
@@ -72,7 +77,7 @@ export async function apiFetch<T = unknown>(
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new ApiError("Cannot reach the server. Please make sure the backend is running.", 0);
+    throw new ApiError(translateServerMessage("Cannot reach the server. Please make sure the backend is running.", currentLanguage()), 0);
   }
 
   const text = await res.text();
@@ -84,7 +89,11 @@ export async function apiFetch<T = unknown>(
   }
 
   if (!res.ok) {
-    throw new ApiError(data?.message || res.statusText || "Request failed", res.status, data?.code);
+    throw new ApiError(
+      translateServerMessage(data?.message || res.statusText || "Request failed", currentLanguage()),
+      res.status,
+      data?.code
+    );
   }
   return data as T;
 }

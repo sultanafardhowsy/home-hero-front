@@ -36,7 +36,7 @@ export default function LoginPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Login failed");
+        throw new Error(data.message || t.ui.loginFailed);
       }
 
       localStorage.setItem("token", data.token);
@@ -53,7 +53,7 @@ export default function LoginPage() {
       if (err.name === "TypeError" || err.message === "Failed to fetch") {
         setError(t.login.errorServer);
       } else {
-        setError(err.message || "Login failed");
+        setError(err.message || t.ui.loginFailed);
       }
     } finally {
       setLoading(false);

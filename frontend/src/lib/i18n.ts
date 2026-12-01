@@ -1,0 +1,195 @@
+"use client";
+
+import { useLanguage } from "@/components/language-provider";
+import { formatMoney } from "@/lib/money";
+
+/*
+ * Bangla for text that comes from the server (service catalog, notifications,
+ * error messages) plus date and number formatting. English is the source text,
+ * so anything not listed here simply shows as it came from the server.
+ */
+
+// ---------- service catalog (default services seeded by the backend) ----------
+const SERVICES_BN: Record<string, { name: string; description: string }> = {
+  Plumbing: { name: "প্লাম্বিং", description: "লিক, ড্রেন বন্ধ, পাইপ ও কলের মেরামত, ওয়াটার হিটার লাগানো।" },
+  Electrical: { name: "ইলেকট্রিক্যাল", description: "ওয়্যারিং, সকেট, লাইট, ফিউজ বক্স ও নিরাপত্তা পরীক্ষা।" },
+  Cleaning: { name: "পরিষ্কার-পরিচ্ছন্নতা", description: "নিয়মিত, গভীর এবং বাসা বদলের সময় বাড়ি পরিষ্কার।" },
+  Painting: { name: "রং করা", description: "ভেতর ও বাইরের দেয়াল রং, টাচ-আপ ও দেয়াল প্রস্তুতি।" },
+  Gardening: { name: "বাগান পরিচর্যা", description: "ঘাস কাটা, ঝোপ ছাঁটা, গাছ লাগানো ও বাগান পরিষ্কার।" },
+  "Furniture Assembly": { name: "আসবাব সংযোজন", description: "ফ্ল্যাট-প্যাক আসবাব, তাক, টিভি মাউন্ট ও ফিটিংস।" },
+  Roofing: { name: "ছাদের কাজ", description: "ছাদ পরিদর্শন, লিক মেরামত, নালা ও টাইলস।" },
+  "AC & Heating": { name: "এসি ও হিটিং", description: "এসি সার্ভিসিং, হিটিং মেরামত, ভেন্টিলেশন ও ফিল্টার।" },
+  Carpentry: { name: "কাঠের কাজ", description: "দরজা, কেবিনেট, কাস্টম কাঠের কাজ ও মেরামত।" },
+  "Pest Control": { name: "পোকামাকড় দমন", description: "পোকা ও ইঁদুর দমন এবং প্রতিরোধমূলক পরিদর্শন।" },
+};
+
+// Provider skills / service categories.
+const CATEGORIES_BN: Record<string, string> = {
+  Plumbing: "প্লাম্বিং",
+  Electrical: "ইলেকট্রিক্যাল",
+  Cleaning: "পরিষ্কার-পরিচ্ছন্নতা",
+  Painting: "রং করা",
+  Gardening: "বাগান পরিচর্যা",
+  Assembly: "সংযোজন",
+  Roofing: "ছাদের কাজ",
+  HVAC: "এসি ও হিটিং",
+  Carpentry: "কাঠের কাজ",
+  "Pest Control": "পোকামাকড় দমন",
+};
+
+// ---------- server messages ----------
+const MESSAGES_BN: Record<string, string> = {
+  "A valid email is required": "একটি সঠিক ইমেইল দিন",
+  "Admins cannot be suspended here": "অ্যাডমিনকে এখান থেকে স্থগিত করা যায় না",
+  "Booking not found": "বুকিং পাওয়া যায়নি",
+  "Booking was updated by someone else, please refresh": "বুকিংটি অন্য কেউ হালনাগাদ করেছে, পেজটি রিফ্রেশ করুন",
+  "Bookings are marked Paid automatically after Stripe confirms the payment": "Stripe পেমেন্ট নিশ্চিত করলে বুকিং স্বয়ংক্রিয়ভাবে পরিশোধিত হয়",
+  "Business name cannot be empty": "ব্যবসার নাম খালি রাখা যাবে না",
+  "Could not verify payment": "পেমেন্ট যাচাই করা যায়নি",
+  "Database unavailable, please try again shortly": "ডাটাবেস এখন পাওয়া যাচ্ছে না, একটু পরে আবার চেষ্টা করুন",
+  "Forbidden: insufficient permissions": "এই কাজের অনুমতি আপনার নেই",
+  "Invalid email or password": "ইমেইল বা পাসওয়ার্ড ভুল",
+  "Name is required": "নাম দিতে হবে",
+  "No billing account yet. Subscribe to Pro first.": "এখনো বিলিং অ্যাকাউন্ট নেই। আগে প্রো-তে সাবস্ক্রাইব করুন।",
+  "Not authorized, no token": "অনুগ্রহ করে লগইন করুন",
+  "Not authorized, token failed": "আপনার সেশন শেষ হয়েছে, আবার লগইন করুন",
+  "Password must be at least 6 characters": "পাসওয়ার্ড অন্তত ৬ অক্ষরের হতে হবে",
+  "Payment provider error, please try again": "পেমেন্টে সমস্যা হয়েছে, আবার চেষ্টা করুন",
+  "Please choose today or a future date": "আজকের বা পরের কোনো তারিখ বেছে নিন",
+  "Provider not found": "প্রোভাইডার পাওয়া যায়নি",
+  "Provider profile not found": "প্রোভাইডার প্রোফাইল পাওয়া যায়নি",
+  "Rating must be a whole number from 1 to 5": "রেটিং ১ থেকে ৫-এর মধ্যে হতে হবে",
+  "Role must be customer or provider": "গ্রাহক বা প্রোভাইডার বেছে নিন",
+  "Service not found": "সেবা পাওয়া যায়নি",
+  "Session not found": "পেমেন্ট সেশন পাওয়া যায়নি",
+  "Set up payouts first": "আগে পেআউট সেট আপ করুন",
+  "This payout is not pending": "এই পেআউট বাকি নেই",
+  "This provider does not offer that service": "এই প্রোভাইডার এই সেবা দেন না",
+  "This provider is not taking new jobs right now": "এই প্রোভাইডার এখন নতুন কাজ নিচ্ছেন না",
+  "Too many requests. Please wait a minute and try again.": "অনেক বেশি অনুরোধ। এক মিনিট অপেক্ষা করে আবার চেষ্টা করুন।",
+  "User already exists": "এই ইমেইলে আগেই অ্যাকাউন্ট আছে",
+  "User not found": "ব্যবহারকারী পাওয়া যায়নি",
+  "You already have an open request with this provider for this service": "এই সেবার জন্য এই প্রোভাইডারের কাছে আপনার একটি অনুরোধ আগে থেকেই আছে",
+  "You already reviewed this booking": "আপনি এই বুকিংয়ের রিভিউ আগেই দিয়েছেন",
+  "You are already on the Pro plan. Use Manage billing to change it.": "আপনি ইতিমধ্যে প্রো প্ল্যানে আছেন। পরিবর্তন করতে বিলিং পরিচালনা ব্যবহার করুন।",
+  "You can review a job once it is completed": "কাজ সম্পন্ন হলে রিভিউ দিতে পারবেন",
+  "You can pay once the provider accepts your request": "প্রোভাইডার অনুরোধ গ্রহণ করলে পেমেন্ট করতে পারবেন",
+  "You cannot book yourself": "আপনি নিজেকে বুক করতে পারবেন না",
+  "Your account has been suspended. Please contact support.": "আপনার অ্যাকাউন্ট স্থগিত করা হয়েছে। সহায়তা দলের সাথে যোগাযোগ করুন।",
+  "date, time and address are required": "তারিখ, সময় ও ঠিকানা দিতে হবে",
+  "pricing must be a positive number": "রেট একটি ধনাত্মক সংখ্যা হতে হবে",
+  "Cannot reach the server. Please make sure the backend is running.": "সার্ভারে সংযোগ করা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।",
+  "Booking cancelled, but the refund failed. Refund it from the Stripe dashboard.": "বুকিং বাতিল হয়েছে, কিন্তু রিফান্ড ব্যর্থ হয়েছে। Stripe ড্যাশবোর্ড থেকে রিফান্ড করুন।",
+  "Request failed": "অনুরোধ ব্যর্থ হয়েছে",
+  "You are not part of this booking": "আপনি এই বুকিংয়ের অংশ নন",
+};
+
+const BN_DIGITS = "০১২৩৪৫৬৭৮৯";
+/** Converts 0–9 to Bangla digits. */
+export const bnDigits = (s: string | number) => String(s).replace(/\d/g, (d) => BN_DIGITS[Number(d)]);
+
+const STATUS_BN: Record<string, string> = {
+  Pending: "অপেক্ষমাণ", Accepted: "গৃহীত", Paid: "পরিশোধিত", "On the Way": "পথে",
+  "In Progress": "চলমান", Completed: "সম্পন্ন", Cancelled: "বাতিল",
+};
+
+/** Translates a message from the server, including a few with values inside. */
+export const translateServerMessage = (msg: string, language: string): string => {
+  if (language !== "bn" || !msg) return msg;
+  if (MESSAGES_BN[msg]) return MESSAGES_BN[msg];
+  let m = msg.match(/^Cannot change a (.+) booking to (.+)$/);
+  if (m) return `${STATUS_BN[m[1]!] || m[1]} বুকিং ${STATUS_BN[m[2]!] || m[2]} করা যায় না`;
+  m = msg.match(/^This booking is (.+) and cannot be paid$/);
+  if (m) return `এই বুকিংটি ${STATUS_BN[m[1]!] || m[1]}, তাই পেমেন্ট করা যাবে না`;
+  m = msg.match(/^The free plan includes (\d+) service/);
+  if (m) return `ফ্রি প্ল্যানে ${bnDigits(m[1]!)}টি সেবা দেওয়া যায়। আরও সেবা দিতে প্রো-তে আপগ্রেড করুন।`;
+  if (/^Please enter a /.test(msg)) return "অনুগ্রহ করে কিছু লিখুন।";
+  m = msg.match(/^Please keep it under (\d+) characters\.$/);
+  if (m) return `অনুগ্রহ করে ${bnDigits(m[1]!)} অক্ষরের মধ্যে লিখুন।`;
+  return msg;
+};
+
+// ---------- notifications ----------
+interface NotificationText { type: string; title: string; body?: string }
+
+const usd = (s: string) => formatMoney(Number(s.replace(/,/g, "")), "bn");
+
+/** Bangla title/body for the notifications the backend sends. */
+export const translateNotification = <T extends NotificationText>(n: T, language: string): T => {
+  if (language !== "bn") return n;
+  const body = n.body || "";
+  const out = (title: string, b?: string) => ({ ...n, title, body: b ?? n.body });
+  let m: RegExpMatchArray | null;
+
+  switch (n.title) {
+    case "Your request was accepted": return out("আপনার অনুরোধ গৃহীত হয়েছে", "বুকিং নিশ্চিত করতে এখনই পেমেন্ট করুন।");
+    case "Your provider is on the way": return out("আপনার প্রোভাইডার আসছেন", "তিনি শীঘ্রই পৌঁছাবেন।");
+    case "Work has started": return out("কাজ শুরু হয়েছে", "আপনার প্রোভাইডার কাজ শুরু করেছেন।");
+    case "Job completed": return out("কাজ সম্পন্ন হয়েছে", "কেমন হলো? একটি রিভিউ দিন।");
+    case "Refund issued":
+      m = body.match(/\$([\d.,]+)/);
+      return out("রিফান্ড দেওয়া হয়েছে", m ? `আপনার ${usd(m[1]!)} পেমেন্ট ফেরত দেওয়া হয়েছে। অ্যাকাউন্টে দেখাতে ৫–১০ দিন লাগতে পারে।` : undefined);
+    case "Booking paid":
+      m = body.match(/\$([\d.,]+).*\$([\d.,]+)/);
+      return out("বুকিং পরিশোধিত", m ? `গ্রাহক ${usd(m[1]!)} পরিশোধ করেছেন। এই কাজে আপনার আয় ${usd(m[2]!)}।` : undefined);
+    case "Welcome to Pro!": return out("প্রো-তে স্বাগতম!", "এখন আপনি সীমাহীন সেবা দিতে পারবেন।");
+    case "Your Pro plan has ended": return out("আপনার প্রো প্ল্যান শেষ হয়েছে", "আবার আপগ্রেড না করা পর্যন্ত অতিরিক্ত সেবাগুলো লুকানো থাকবে।");
+    case "Payout sent":
+      m = body.match(/\$([\d.,]+)/);
+      return out("পেআউট পাঠানো হয়েছে", m ? `আপনাকে ${usd(m[1]!)} পরিশোধ করা হয়েছে।` : undefined);
+    case "Payouts are set up": return out("পেআউট চালু হয়েছে", "এখন থেকে প্রতিটি বুকিংয়ের টাকা স্বয়ংক্রিয়ভাবে পাবেন।");
+    case "Payouts need attention": return out("পেআউটে মনোযোগ দরকার", "আপনাকে টাকা পাঠানোর আগে Stripe-এর আরও তথ্য দরকার।");
+    case "Account suspended": return out("অ্যাকাউন্ট স্থগিত", "বিস্তারিত জানতে সহায়তা দলের সাথে যোগাযোগ করুন।");
+    case "Account restored": return out("অ্যাকাউন্ট আবার চালু", "আপনি আবার হোম হিরো ব্যবহার করতে পারবেন।");
+    case "You are now verified": return out("আপনি এখন যাচাইকৃত", "গ্রাহকরা আপনার প্রোফাইলে যাচাইকৃত ব্যাজ দেখবেন।");
+    case "Your request was declined":
+    case "A booking was cancelled": {
+      const title = n.title === "Your request was declined" ? "আপনার অনুরোধ প্রত্যাখ্যাত হয়েছে" : "একটি বুকিং বাতিল হয়েছে";
+      m = body.match(/^(.+?) cancelled the booking(?:: (.*?))?\.?( A full refund has been issued\.)?$/);
+      if (!m) return out(title);
+      const reason = m[2] ? `: ${m[2]}` : "";
+      return out(title, `${m[1]} বুকিংটি বাতিল করেছেন${reason}।${m[3] ? " সম্পূর্ণ টাকা ফেরত দেওয়া হয়েছে।" : ""}`);
+    }
+  }
+
+  m = n.title.match(/^New (.+) request$/);
+  if (m) {
+    const service = SERVICES_BN[m[1]!]?.name || m[1];
+    const b = body.match(/^(.+) wants you on (.+) at (.+)\.$/);
+    const date = b ? new Date(b[2]!) : null;
+    return out(
+      `নতুন ${service} অনুরোধ`,
+      b && date && !isNaN(date.getTime())
+        ? `${b[1]} আপনাকে ${date.toLocaleDateString("bn-BD", { weekday: "short", day: "numeric", month: "short" })} ${bnDigits(b[3]!)}-এ চান।`
+        : undefined
+    );
+  }
+  m = n.title.match(/^New (\d)★ review$/);
+  if (m) {
+    const r = body.match(/^(.+) rated your work (\d) out of 5\.$/);
+    return out(`নতুন ${bnDigits(m[1]!)}★ রিভিউ`, r ? `${r[1]} আপনার কাজকে ৫-এর মধ্যে ${bnDigits(r[2]!)} রেটিং দিয়েছেন।` : undefined);
+  }
+  return n;
+};
+
+// ---------- hook ----------
+export function useI18n() {
+  const { language } = useLanguage();
+  const bn = language === "bn";
+  return {
+    bn,
+    /** Bangla name for a service from the catalog (falls back to the original). */
+    serviceName: (name?: string) => (bn && name && SERVICES_BN[name]?.name) || name || "",
+    serviceDescription: (name: string | undefined, description: string) =>
+      (bn && name && SERVICES_BN[name]?.description) || description,
+    /** Bangla name for a provider skill / category. */
+    category: (c?: string) => (bn && c && CATEGORIES_BN[c]) || c || "",
+    serverMessage: (msg: string) => translateServerMessage(msg, language),
+    notification: <T extends NotificationText>(n: T) => translateNotification(n, language),
+    /** Date in the current language, e.g. "৪ ডিসে, ২০২৬". */
+    date: (d: string | number | Date, opts?: Intl.DateTimeFormatOptions) =>
+      new Date(d).toLocaleDateString(bn ? "bn-BD" : undefined, opts),
+    /** Numbers (counts, times, ratings) with Bangla digits in Bangla. */
+    num: (v: string | number) => (bn ? bnDigits(v) : String(v)),
+  };
+}

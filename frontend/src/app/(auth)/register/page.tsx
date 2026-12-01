@@ -32,7 +32,7 @@ export default function RegisterPage() {
         body: JSON.stringify(formData),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.message || "Registration failed");
+      if (!response.ok) throw new Error(data.message || t.ui.registrationFailed);
       localStorage.setItem("token", data.token);
       localStorage.setItem("user", JSON.stringify(data));
       if (data.role === "provider") router.push("/dashboard/provider");
@@ -41,7 +41,7 @@ export default function RegisterPage() {
       if (err.name === "TypeError" || err.message === "Failed to fetch") {
         setError(t.login.errorServer);
       } else {
-        setError(err.message || "Registration failed");
+        setError(err.message || t.ui.registrationFailed);
       }
     } finally {
       setLoading(false);
@@ -60,7 +60,7 @@ export default function RegisterPage() {
             {error && <div className="bg-red-50 text-red-500 p-3 rounded-md text-sm">{error}</div>}
             <div className="space-y-2">
               <Label htmlFor="name">{t.register.name}</Label>
-              <Input id="name" placeholder="John Doe" required value={formData.name} onChange={handleChange} />
+              <Input id="name" placeholder={t.ui.namePlaceholder} required value={formData.name} onChange={handleChange} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="email">{t.register.email}</Label>

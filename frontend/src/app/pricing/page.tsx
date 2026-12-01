@@ -132,7 +132,7 @@ function PricingContent() {
 
 export default function PricingPage() {
   return (
-    <Suspense fallback={<div className="p-8">Loading...</div>}>
+    <Suspense fallback={<div className="p-8">…</div>}>
       <PricingContent />
     </Suspense>
   );

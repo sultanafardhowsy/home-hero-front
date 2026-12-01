@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { useMoney } from "@/lib/money";
+import { useI18n } from "@/lib/i18n";
 import { REALTIME_ENABLED, ApiError, apiFetch, getStoredUser, StoredUser, BookingStatus } from "@/lib/api";
 import {
   BannerButton, DashboardLoading, DashboardShell, EmptyState, HeroBanner, Meta, Notice, Panel,
@@ -50,7 +51,7 @@ function ReviewForm({ bookingId, onDone }: { bookingId: string; onDone: (msg: st
 
   return (
     <div className="mt-4 rounded-xl bg-amber-50/60 p-4 ring-1 ring-amber-200 space-y-3 dark:bg-amber-500/5 dark:ring-amber-500/30">
-      <div className="flex gap-1" role="radiogroup" aria-label="Rating">
+      <div className="flex gap-1" role="radiogroup" aria-label={t.ui.rating}>
         {[1, 2, 3, 4, 5].map((n) => (
           <button
             key={n}
@@ -85,6 +86,7 @@ type NoticeState = { kind: "info" | "success" | "error"; text: string } | null;
 function DashboardContent() {
   const { t } = useLanguage();
   const { money, usd, isTaka } = useMoney();
+  const i = useI18n();
   const [user, setUser] = useState<StoredUser | null>(null);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [totalSpent, setTotalSpent] = useState(0);
@@ -203,11 +205,12 @@ function DashboardContent() {
   const pastBookings = bookings.filter((b) => !isUpcoming(b));
   const toPay = bookings.filter((b) => b.status === "Accepted");
 
-  const suggestions = [
-    { emoji: "⚡", name: "Electrical Inspection", text: "Keep your home safe.", tone: "amber" as const },
-    { emoji: "🌿", name: "Lawn Mowing", text: "Top rated professionals.", tone: "emerald" as const },
-    { emoji: "🧹", name: "Deep Cleaning", text: "Sparkling home, zero effort.", tone: "sky" as const },
+  const suggestionStyle = [
+    { emoji: "⚡", tone: "amber" as const },
+    { emoji: "🌿", tone: "emerald" as const },
+    { emoji: "🧹", tone: "sky" as const },
   ];
+  const suggestions = t.ui.suggestions.map((s, idx) => ({ ...s, ...suggestionStyle[idx]! }));
 
   return (
     <DashboardShell>
@@ -226,9 +229,9 @@ function DashboardContent() {
       {notice && <Notice kind={notice.kind} text={notice.text} onClose={() => setNotice(null)} />}
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <StatCard icon={CalendarClock} tone="teal" label={t.customerDash.upcoming} value={upcomingBookings.length} />
-        <StatCard icon={CreditCard} tone="amber" label={t.flow.status.Accepted} value={toPay.length} />
-        <StatCard icon={CheckCircle2} tone="emerald" label={t.customerDash.past} value={pastBookings.length} />
+        <StatCard icon={CalendarClock} tone="teal" label={t.customerDash.upcoming} value={i.num(upcomingBookings.length)} />
+        <StatCard icon={CreditCard} tone="amber" label={t.flow.status.Accepted} value={i.num(toPay.length)} />
+        <StatCard icon={CheckCircle2} tone="emerald" label={t.customerDash.past} value={i.num(pastBookings.length)} />
         <StatCard icon={Wallet} tone="violet" label={t.flow.totalSpent} value={money(totalSpent)} />
       </div>
 
@@ -252,15 +255,15 @@ function DashboardContent() {
                     <Tile>{booking.service?.image || "🛠️"}</Tile>
                     <div className="min-w-0 flex-1 space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-semibold text-slate-900 dark:text-white">{booking.service?.name || "Home Service"}</h3>
+                        <h3 className="font-semibold text-slate-900 dark:text-white">{i.serviceName(booking.service?.name) || "Home Service"}</h3>
                         <StatusPill status={booking.status} label={t.flow.status[booking.status]} />
                       </div>
                       <p className="text-sm text-slate-600 dark:text-slate-300">
                         {t.customerDash.with} <span className="font-medium">{booking.provider?.businessName || "Provider"}</span>
                       </p>
                       <div className="flex flex-wrap gap-x-4 gap-y-1">
-                        <Meta icon={CalendarDays}>{new Date(booking.date).toLocaleDateString()}</Meta>
-                        <Meta icon={Clock}>{booking.time}</Meta>
+                        <Meta icon={CalendarDays}>{i.date(booking.date)}</Meta>
+                        <Meta icon={Clock}>{i.num(booking.time)}</Meta>
                         {booking.address && <Meta icon={MapPin}>{booking.address}</Meta>}
                       </div>
                     </div>
@@ -343,8 +346,9 @@ function DashboardContent() {
 }
 
 export default function CustomerDashboard() {
+  const { t } = useLanguage();
   return (
-    <Suspense fallback={<DashboardLoading label="Loading dashboard..." />}>
+    <Suspense fallback={<DashboardLoading label={t.ui.loadingDashboard} />}>
       <DashboardContent />
     </Suspense>
   );

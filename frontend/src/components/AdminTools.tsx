@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { BadgeCheck, Banknote, Crown, Search, UserCog, Users } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { useMoney } from "@/lib/money";
+import { useI18n } from "@/lib/i18n";
 import { EmptyState, Notice, Panel, RowButton, initialsOf } from "@/components/dashboard/ui";
 import { ApiError, apiFetch } from "@/lib/api";
 
@@ -37,6 +38,8 @@ interface PendingPayout {
 export default function AdminTools() {
   const { t } = useLanguage();
   const { money } = useMoney();
+  const i = useI18n();
+  const roleName = { customer: t.ui.customers, provider: t.ui.providers, admin: t.ui.admins };
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [query, setQuery] = useState("");
   const [role, setRole] = useState("");
@@ -121,21 +124,21 @@ export default function AdminTools() {
         </div>
       )}
 
-      <Panel icon={UserCog} tone="blue" title={t.flow.usersTitle} subtitle={`${users.length}`} className="lg:col-span-2" bodyClassName="p-0">
+      <Panel icon={UserCog} tone="blue" title={t.flow.usersTitle} subtitle={i.num(users.length)} className="lg:col-span-2" bodyClassName="p-0">
         <div className="flex flex-col gap-2 border-b border-slate-100 p-4 sm:flex-row dark:border-slate-800">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input placeholder={t.flow.searchUsers} value={query} onChange={(e) => setQuery(e.target.value)} className={`${field} w-full pl-9`} />
           </div>
-          <select value={role} onChange={(e) => setRole(e.target.value)} className={field} aria-label="Role">
-            <option value="">All</option>
-            <option value="customer">Customers</option>
-            <option value="provider">Providers</option>
-            <option value="admin">Admins</option>
+          <select value={role} onChange={(e) => setRole(e.target.value)} className={field} aria-label={t.ui.role}>
+            <option value="">{t.ui.all}</option>
+            <option value="customer">{t.ui.customers}</option>
+            <option value="provider">{t.ui.providers}</option>
+            <option value="admin">{t.ui.admins}</option>
           </select>
         </div>
         {users.length === 0 ? (
-          <EmptyState icon={Users} title="No users found." />
+          <EmptyState icon={Users} title={t.ui.noUsers} />
         ) : (
           <ul className="max-h-[28rem] divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
             {users.map((u) => (
@@ -153,7 +156,7 @@ export default function AdminTools() {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 capitalize ${roleStyle[u.role]}`}>{u.role}</span>
+                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 capitalize ${roleStyle[u.role]}`}>{i.bn ? roleName[u.role] : u.role}</span>
                   {u.provider?.plan === "pro" && (
                     <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30">
                       <Crown className="h-3 w-3" /> PRO
@@ -208,7 +211,7 @@ export default function AdminTools() {
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold text-slate-900 dark:text-white">{p.provider?.businessName || "Provider"}</div>
                   <div className="truncate text-xs text-slate-500 dark:text-slate-400">
-                    {p.provider?.user?.email} · {new Date(p.createdAt).toLocaleDateString()}
+                    {p.provider?.user?.email} · {i.date(p.createdAt)}
                   </div>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1.5">

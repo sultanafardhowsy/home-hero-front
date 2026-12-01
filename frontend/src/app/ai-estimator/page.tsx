@@ -91,7 +91,7 @@ export default function AIEstimatorPage() {
 
           {rawEstimate && !estimateData && (
             <div className="mt-8 p-6 bg-red-50 rounded-lg border border-red-100">
-              <h3 className="font-semibold text-red-900 mb-2">Notice:</h3>
+              <h3 className="font-semibold text-red-900 mb-2">{t.ui.notice}</h3>
               <div className="text-slate-700 whitespace-pre-wrap font-mono text-sm">{rawEstimate}</div>
             </div>
           )}

@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/componen
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLanguage } from "@/components/language-provider";
 import { API_BASE, REALTIME_ENABLED, getStoredUser } from "@/lib/api";
+import { translateServerMessage } from "@/lib/i18n";
 
 interface ChatMessage {
   _id: string;
@@ -33,11 +34,11 @@ function ChatContent() {
       return;
     }
     if (!REALTIME_ENABLED) {
-      setError("Live chat isn't available yet. Please contact the other person by phone or email for now.");
+      setError(t.ui.chatUnavailable);
       return;
     }
     if (!bookingId) {
-      setError("Open the chat from one of your bookings.");
+      setError(t.ui.chatOpenFromBooking);
       return;
     }
     setUserId(user._id);
@@ -46,13 +47,13 @@ function ChatContent() {
     const newSocket = io(API_BASE, { auth: { token: user.token } });
     setSocket(newSocket);
     newSocket.on("connect", () => newSocket.emit("join_booking_room", bookingId));
-    newSocket.on("connect_error", () => setError("Could not connect to chat. Please log in again."));
-    newSocket.on("error_message", (msg: string) => setError(msg));
+    newSocket.on("connect_error", () => setError(t.ui.chatConnectFailed));
+    newSocket.on("error_message", (msg: string) => setError(translateServerMessage(msg, localStorage.getItem("lang") || "en")));
     newSocket.on("receive_message", (message: ChatMessage) => {
       setMessages((prev) => [...prev, message]);
     });
     return () => { newSocket.close(); };
-  }, [bookingId, router]);
+  }, [bookingId, router, t]);
 
   const sendMessage = (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,7 +107,7 @@ function ChatContent() {
 
 export default function ChatPage() {
   return (
-    <Suspense fallback={<div className="p-8">Loading...</div>}>
+    <Suspense fallback={<div className="p-8">…</div>}>
       <ChatContent />
     </Suspense>
   );

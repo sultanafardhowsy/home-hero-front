@@ -7,6 +7,7 @@ import { Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/language-provider";
 import { API_BASE, REALTIME_ENABLED, apiFetch, getStoredUser } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 
 interface AppNotification {
   _id: string;
@@ -46,6 +47,7 @@ export default function NotificationBell({ media }: { media?: string }) {
 
 function Bell_() {
   const { t } = useLanguage();
+  const i = useI18n();
   const router = useRouter();
   const [items, setItems] = useState<AppNotification[]>([]);
   const [unread, setUnread] = useState(0);
@@ -144,10 +146,10 @@ function Bell_() {
                   className={`w-full text-left px-4 py-3 border-b last:border-0 hover:bg-slate-50 dark:hover:bg-slate-800 ${n.read ? "" : "bg-teal-50/60 dark:bg-teal-900/20"}`}
                 >
                   <div className="flex justify-between gap-2">
-                    <span className={`text-sm ${n.read ? "" : "font-semibold"}`}>{n.title}</span>
-                    <span className="text-xs text-muted-foreground shrink-0">{timeAgo(n.createdAt)}</span>
+                    <span className={`text-sm ${n.read ? "" : "font-semibold"}`}>{i.notification(n).title}</span>
+                    <span className="text-xs text-muted-foreground shrink-0">{i.bn ? i.num(timeAgo(n.createdAt)).replace(/s$/, " সে.").replace(/m$/, " মি.").replace(/h$/, " ঘ.").replace(/d$/, " দি.") : timeAgo(n.createdAt)}</span>
                   </div>
-                  {n.body && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{n.body}</p>}
+                  {n.body && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{i.notification(n).body}</p>}
                 </button>
               ))
             )}

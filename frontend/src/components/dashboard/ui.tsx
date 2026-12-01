@@ -3,6 +3,7 @@
 import type { LucideIcon } from "lucide-react";
 import { Loader2, X } from "lucide-react";
 import type { BookingStatus } from "@/lib/api";
+import { useLanguage } from "@/components/language-provider";
 
 /*
  * Shared building blocks for the customer, provider and admin dashboards.
@@ -251,6 +252,7 @@ export function EmptyState({
 export type NoticeKind = "info" | "success" | "error";
 
 export function Notice({ kind, text, onClose }: { kind: NoticeKind; text: string; onClose?: () => void }) {
+  const { t } = useLanguage();
   const styles = {
     info: "bg-teal-50 text-teal-800 ring-teal-200 dark:bg-teal-500/10 dark:text-teal-200 dark:ring-teal-500/30",
     success: "bg-emerald-50 text-emerald-800 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-200 dark:ring-emerald-500/30",
@@ -260,7 +262,7 @@ export function Notice({ kind, text, onClose }: { kind: NoticeKind; text: string
     <div role="status" className={cx("flex items-start justify-between gap-4 rounded-xl p-4 text-sm ring-1", styles[kind])}>
       <span>{text}</span>
       {onClose && (
-        <button type="button" className="opacity-60 hover:opacity-100" onClick={onClose} aria-label="Dismiss">
+        <button type="button" className="opacity-60 hover:opacity-100" onClick={onClose} aria-label={t.ui.dismiss}>
           <X className="h-4 w-4" />
         </button>
       )}

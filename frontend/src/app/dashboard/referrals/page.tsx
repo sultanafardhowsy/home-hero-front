@@ -6,9 +6,10 @@ import { Input } from "@/components/ui/input";
 import { useEffect, useState } from "react";
 import { Gift, Users, Star } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
+import { bnDigits } from "@/lib/i18n";
 
 export default function ReferralsDashboard() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [copied, setCopied] = useState(false);
   const [referralLink, setReferralLink] = useState("https://homehero.com/ref/...");
 
@@ -46,7 +47,7 @@ export default function ReferralsDashboard() {
             <div className="p-2 rounded-lg bg-teal-50"><Star className="h-4 w-4 text-teal-600" /></div>
           </CardHeader>
           <CardContent>
-            <div className="text-4xl font-extrabold text-teal-600">450 pts</div>
+            <div className="text-4xl font-extrabold text-teal-600">{language === "bn" ? bnDigits(450) : 450} {t.ui.pts}</div>
             <p className="text-sm mt-2 text-slate-500">{t.referrals.pointsUntil}</p>
           </CardContent>
         </Card>
