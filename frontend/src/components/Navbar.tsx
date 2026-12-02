@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/language-provider";
 import NotificationBell from "@/components/NotificationBell";
 import LanguageMenu from "@/components/LanguageMenu";
+import { apiFetch, getStoredUser, StoredUser } from "@/lib/api";
 
 export default function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -48,6 +49,32 @@ export default function Navbar() {
       setUser(null);
     }
   }, [pathname]);
+
+  // Once per page load, ask the server who we are. If an admin changed this
+  // account's role (or its name changed), update the saved login and move to the
+  // right dashboard, so nobody has to log out and back in.
+  useEffect(() => {
+    const stored = getStoredUser();
+    if (!stored?.token) return;
+    let cancelled = false;
+    apiFetch<{ _id: string; name: string; email: string; role: StoredUser["role"] }>("/api/auth/me")
+      .then((me) => {
+        if (cancelled || !me?.role) return;
+        if (me.role === stored.role && me.name === stored.name && me.email === stored.email) return;
+        const updated: StoredUser = { ...stored, name: me.name, email: me.email, role: me.role };
+        localStorage.setItem("user", JSON.stringify(updated));
+        setUser(updated);
+        const section = window.location.pathname.split("/")[2];
+        if (window.location.pathname.startsWith("/dashboard/") && ["customer", "provider", "admin"].includes(section || "") && section !== me.role) {
+          router.replace(`/dashboard/${me.role}`);
+        }
+      })
+      .catch(() => undefined); // an ended session is handled by apiFetch
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Close mobile menu on route change
   useEffect(() => {

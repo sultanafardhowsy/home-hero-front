@@ -6,7 +6,8 @@ import { useLanguage } from "@/components/language-provider";
 import { useMoney } from "@/lib/money";
 import { useI18n } from "@/lib/i18n";
 import { EmptyState, Notice, Panel, RowButton, initialsOf } from "@/components/dashboard/ui";
-import { ApiError, apiFetch } from "@/lib/api";
+import Link from "next/link";
+import { ApiError, apiFetch, ApprovalStatus } from "@/lib/api";
 
 interface AdminUser {
   _id: string;
@@ -18,8 +19,9 @@ interface AdminUser {
   provider: {
     _id: string;
     businessName: string;
-    plan: "free" | "pro";
+    plan: string;
     verified?: boolean;
+    approvalStatus?: ApprovalStatus;
     payoutsEnabled?: boolean;
     rating?: number;
     reviewCount?: number;
@@ -157,9 +159,14 @@ export default function AdminTools() {
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 capitalize ${roleStyle[u.role]}`}>{i.bn ? roleName[u.role] : u.role}</span>
-                  {u.provider?.plan === "pro" && (
-                    <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30">
-                      <Crown className="h-3 w-3" /> PRO
+                  {u.provider?.plan && u.provider.plan !== "free" && (
+                    <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase ring-1 bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30">
+                      <Crown className="h-3 w-3" /> {u.provider.plan}
+                    </span>
+                  )}
+                  {u.provider && u.provider.approvalStatus && u.provider.approvalStatus !== "approved" && (
+                    <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 bg-orange-50 text-orange-700 ring-orange-200 dark:bg-orange-500/10 dark:text-orange-300 dark:ring-orange-500/30">
+                      {u.provider.approvalStatus === "pending" ? t.adm.awaitingReview : t.adm.notApproved}
                     </span>
                   )}
                   {u.provider?.verified && (
@@ -174,10 +181,17 @@ export default function AdminTools() {
                   )}
                 </div>
                 <div className="flex gap-2">
-                  {u.provider && (
-                    <RowButton variant="outline" disabled={busy !== null} onClick={() => toggleVerify(u)}>
-                      {u.provider.verified ? t.flow.unverify : t.flow.verify}
-                    </RowButton>
+                  {/* Approval comes first (Approvals tab); the badge can only be changed after it. */}
+                  {u.provider && u.provider.approvalStatus && u.provider.approvalStatus !== "approved" ? (
+                    <Link href="/dashboard/admin?tab=approvals">
+                      <RowButton variant="outline">{t.adm.review} →</RowButton>
+                    </Link>
+                  ) : (
+                    u.provider && (
+                      <RowButton variant="outline" disabled={busy !== null} onClick={() => toggleVerify(u)}>
+                        {u.provider.verified ? t.flow.unverify : t.flow.verify}
+                      </RowButton>
+                    )
                   )}
                   {u.role !== "admin" && (
                     <RowButton variant={u.suspended ? "outline" : "danger"} disabled={busy !== null} onClick={() => toggleSuspend(u)}>

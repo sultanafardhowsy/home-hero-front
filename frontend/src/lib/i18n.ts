@@ -121,6 +121,7 @@ const MESSAGES_BN: Record<string, string> = {
   "Tell the provider what to fix": "প্রোভাইডারকে কী ঠিক করতে হবে লিখুন",
   "Add a short note explaining the decision": "সিদ্ধান্তের ব্যাখ্যা দিয়ে একটি ছোট নোট লিখুন",
   "This provider is already approved": "এই প্রোভাইডার আগেই অনুমোদিত",
+  "Approve this provider in the Approvals tab first": "আগে অনুমোদন ট্যাবে এই প্রোভাইডারকে অনুমোদন দিন",
   "Password must be at least 8 characters": "পাসওয়ার্ড অন্তত ৮ অক্ষরের হতে হবে",
   "Password is too long": "পাসওয়ার্ড অনেক লম্বা",
   "Your current password is not correct": "আপনার বর্তমান পাসওয়ার্ড সঠিক নয়",
