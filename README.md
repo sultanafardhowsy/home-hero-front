@@ -1,96 +1,62 @@
 # Home Hero
 
-Welcome to the **Home Hero** project repository! This repository contains the full source code for the Home Hero platform, a modern and responsive local home repair platform connecting homeowners with service professionals.
+A home-services marketplace for Bangladesh. Customers find a trusted professional, book a time slot, pay
+after the provider accepts, and confirm the job when it's done. Providers publish their own services, get
+paid through Stripe, and upgrade from a Free plan to Pro or Business. The whole app works in **English and
+Bangla**, with prices shown in taka in Bangla.
 
-## 🏗️ System Architecture
+- **Web app:** https://home-hero-web.vercel.app
+- **API:** https://home-hero-api.vercel.app
 
-The Home Hero platform is structured as a monorepo containing three distinct modules that communicate seamlessly to provide a complete user experience.
+## Repositories
 
-1.  **Frontend (Web Client)**
-    *   **Purpose:** The primary interface for homeowners and service workers to discover services, book appointments, and manage their profiles.
-    *   **Location:** `/frontend`
-2.  **Mobile (Native Client)**
-    *   **Purpose:** A native mobile application tailored for on-the-go access for service professionals and homeowners.
-    *   **Location:** `/mobile`
-3.  **Backend (API Server)**
-    *   **Purpose:** The core engine of the platform. It handles business logic, database operations, real-time communications, and third-party integrations (payments & AI).
-    *   **Location:** `/backend`
+| Part | Where | Stack |
+|---|---|---|
+| Web app | [`/frontend`](frontend) in this repo | Next.js 16, React 19, Tailwind CSS 4, TypeScript |
+| API | [home-hero-backend](https://github.com/sultanafardhowsy/home-hero-backend) (separate repo) | Express 5, MongoDB, Stripe, Vercel Blob, Gemini |
+| Mobile app | [`/mobile`](mobile) in this repo | Expo (React Native) — early prototype, not connected to the API yet |
 
-### Communication Flow
-*   **Clients to API:** Both the Frontend (Next.js) and Mobile (React Native) apps communicate with the Backend via RESTful HTTP requests for standard data operations (CRUD).
-*   **Real-time Updates:** WebSockets (`socket.io`) are utilized between the backend and clients to push real-time updates (e.g., chat messages, booking status changes).
-*   **Database:** The Backend communicates directly with a MongoDB cluster to persist user data, services, and bookings.
-*   **Third-Party Services:** The backend integrates with **Stripe** for secure payment processing and **Google GenAI** for intelligent features (e.g., smart matching or automated support).
+The `backend` entry in this repo is an old placeholder; the API's code and documentation are in the
+backend repository linked above.
 
----
+## What's in it
 
-## 🛠️ Key Technologies
+**Customers**
+- Search services by keyword, category, area, price and verified providers; service and provider pages
+  with photos and reviews.
+- Book a free one-hour slot, pay with Stripe once the provider accepts, cancel with a clear refund
+  (full up to 24 h before, then 50%).
+- Confirm the finished job or report a problem; leave a review; save services; print receipts.
 
-### Frontend (`/frontend`)
-*   **Framework:** [Next.js 16](https://nextjs.org/) (React 19)
-*   **Styling:** [Tailwind CSS v4](https://tailwindcss.com/)
-*   **UI Components:** Base UI & Shadcn
-*   **Real-time:** Socket.io-client
-*   **Language:** TypeScript
+**Providers**
+- Approval once with private ID documents; publish services with photos and prices per hour or job.
+- Weekly working hours, job flow (on the way → in progress → done), insights and earnings.
+- Plans: Free (1 service), Pro (5), Business (unlimited); automatic payouts with Stripe Connect or
+  manual payouts by the admin.
 
-### Mobile (`/mobile`)
-*   **Framework:** [Expo](https://expo.dev/) (React Native)
-*   **Routing:** Expo Router
-*   **Animations:** React Native Reanimated
-*   **Language:** TypeScript
+**Admins**
+- Approvals, disputes (release payment or refund), categories, plans, platform settings (commission,
+  refund rules), payouts, user suspension and a read-only audit log.
 
-### Backend (`/backend`)
-*   **Framework:** Node.js with [Express](https://expressjs.com/)
-*   **Database:** MongoDB (via [Mongoose](https://mongoosejs.com/))
-*   **Real-time:** Socket.io
-*   **Authentication:** JWT & bcryptjs
-*   **Integrations:** Stripe (Payments), Google GenAI
-*   **Language:** TypeScript (ts-node)
+**Everywhere**
+- English and Bangla, light and dark mode, AI assistant and cost estimator, notifications, installable on
+  phones (web app manifest), security headers and rate limits.
 
----
+## Running locally
 
-## 🚀 Setup Instructions for Local Development
+1. Start the API (see the [backend README](https://github.com/sultanafardhowsy/home-hero-backend#getting-started)).
+   It runs on http://localhost:5000.
+2. Start the web app:
 
-To run the Home Hero platform locally, follow these steps. 
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
 
-### Prerequisites
-*   [Node.js](https://nodejs.org/) (v20+ recommended)
-*   [npm](https://www.npmjs.com/) or [yarn](https://yarnpkg.com/)
-*   MongoDB instance (local or Atlas)
-*   Stripe Account (for payment testing)
+   Open http://localhost:3000. Details in [frontend/README.md](frontend/README.md).
 
-### 1. Backend Setup
-Navigate to the backend directory, install dependencies, and configure environment variables.
-```bash
-cd backend
-npm install
-```
-*   Create a `.env` file in the `/backend` directory based on required variables (e.g., `PORT`, `MONGO_URI`, `JWT_SECRET`, `STRIPE_SECRET_KEY`, `GENAI_API_KEY`).
-*   Start the development server:
-```bash
-npm run dev
-```
+## Deployment
 
-### 2. Frontend Setup
-In a new terminal window, navigate to the frontend directory.
-```bash
-cd frontend
-npm install
-```
-*   Start the Next.js development server:
-```bash
-npm run dev
-```
-*   The web client will be available at `http://localhost:3000`.
-
-### 3. Mobile Setup
-In another terminal window, navigate to the mobile directory.
-```bash
-cd mobile
-npm install
-```
-*   Start the Expo development server:
-```bash
-npm run start
-```
-*   Use the Expo Go app on your physical device to scan the QR code, or press `i` / `a` to open in an iOS simulator or Android emulator.
+Both parts run on Vercel. The web app redeploys automatically on every push to `main` (Vercel project
+root directory: `frontend`). The API is deployed from its own repository.
